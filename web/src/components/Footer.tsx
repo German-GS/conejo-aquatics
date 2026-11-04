@@ -119,7 +119,10 @@ export function Footer({ config }: { config: SitioConfig }) {
         </div>
 
         <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-mist-100/40 sm:flex-row">
-          <p>© {new Date().getFullYear()} Conejo Aquatics. Todos los derechos reservados.</p>
+          <p>
+            © {new Date().getFullYear()} Conejo Aquatics. Todos los derechos reservados. · Versión {process.env.NEXT_PUBLIC_APP_VERSION} ·{" "}
+            {(process.env.NEXT_PUBLIC_APP_COMPILADO ?? "").split("-").reverse().join("/")}
+          </p>
           <p>Precios en colones costarricenses (₡)</p>
         </div>
       </div>

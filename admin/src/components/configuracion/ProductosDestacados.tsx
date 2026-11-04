@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatColones } from "@/lib/format";
 import type { InventarioItem } from "@/lib/inventario";
+import { Interruptor } from "@/components/Interruptor";
 
 export function ProductosDestacados() {
   const [items, setItems] = useState<InventarioItem[] | null>(null);
@@ -86,22 +87,7 @@ export function ProductosDestacados() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={item.destacado}
-                  disabled={pendiente === item.id}
-                  onClick={() => alternar(item)}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                    item.destacado ? "bg-turquoise-500" : "bg-abyss-900/15"
-                  }`}
-                >
-                  <span
-                    className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                      item.destacado ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
+                <Interruptor activo={item.destacado} disabled={pendiente === item.id} onClick={() => alternar(item)} />
               </label>
             ))}
           </div>

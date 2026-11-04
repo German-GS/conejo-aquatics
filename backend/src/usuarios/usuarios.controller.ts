@@ -12,6 +12,7 @@ import { UsuariosService } from './usuarios.service.js';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto.js';
 import { ActualizarPermisoDto } from './dto/actualizar-permiso.dto.js';
+import { ActualizarPermisoPerfilDto } from './dto/actualizar-permiso-perfil.dto.js';
 import { ResetearPasswordDto } from './dto/resetear-password.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
@@ -37,6 +38,25 @@ function sinPassword(usuario: Usuario) {
 export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) {}
 
+  // Antes de las rutas ':id' a propósito — si no, Nest tomaría "perfiles" como un id.
+  @Get('perfiles/permisos')
+  perfiles() {
+    return this.usuariosService.matrizPerfiles();
+  }
+
+  @Patch('perfiles/permisos')
+  actualizarPerfil(
+    @Body() dto: ActualizarPermisoPerfilDto,
+    @CurrentUser() admin: UsuarioAutenticado,
+  ) {
+    return this.usuariosService.actualizarPermisoDePerfil(
+      dto.rol,
+      dto.permiso,
+      dto.concedido,
+      admin.id,
+    );
+  }
+
   @Get()
   async listar() {
     const usuarios = await this.usuariosService.listar();
@@ -44,8 +64,8 @@ export class UsuariosController {
   }
 
   @Post()
-  async crear(@Body() dto: CrearUsuarioDto) {
-    const usuario = await this.usuariosService.crear(dto);
+  async crear(@Body() dto: CrearUsuarioDto, @CurrentUser() admin: UsuarioAutenticado) {
+    const usuario = await this.usuariosService.crear(dto, admin.id);
     return sinPassword(usuario);
   }
 
@@ -72,14 +92,20 @@ export class UsuariosController {
   async resetearPassword(
     @Param('id') id: string,
     @Body() dto: ResetearPasswordDto,
+    @CurrentUser() admin: UsuarioAutenticado,
   ) {
-    await this.usuariosService.resetearPassword(id, dto.passwordNueva);
+    await this.usuariosService.resetearPassword(id, dto.passwordNueva, admin.id);
     return { actualizado: true };
   }
 
   @Get(':id/permisos')
   permisos(@Param('id') id: string) {
     return this.usuariosService.permisosDe(id);
+  }
+
+  @Delete(':id/permisos')
+  restablecerPermisos(@Param('id') id: string, @CurrentUser() admin: UsuarioAutenticado) {
+    return this.usuariosService.restablecerPermisos(id, admin.id);
   }
 
   @Patch(':id/permisos')

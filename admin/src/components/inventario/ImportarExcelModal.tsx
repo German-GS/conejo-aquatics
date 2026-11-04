@@ -178,9 +178,11 @@ export function ImportarExcelModal({
 
               <p className="rounded-lg bg-turquoise-50 px-3.5 py-2.5 text-xs text-ocean-700">
                 Todo entra como <strong>mercancía general</strong>, sin stock (₡0
-                unidades — lo ingresás después por lote) y con{" "}
-                <strong>precio público en ₡0</strong> porque el archivo no lo trae — el
-                costo y el precio de mayoreo sí quedan cargados. Las categorías del
+                unidades — lo ingresás después por lote). La columna <strong>P. Venta</strong>
+                queda como <strong>precio al detalle</strong> y el <strong>costo</strong> como{" "}
+                <strong>precio al mayoreo</strong> (el mayoreo siempre debe ser menor que el
+                detalle). Las filas sin un costo válido (mayor que 0 y menor que el precio de
+                venta) se omiten. Las categorías del
                 Excel se crean como subsecciones dentro de una sección nueva
                 "Mercancías generales".
               </p>

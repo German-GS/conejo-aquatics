@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Globe, Settings } from "lucide-react";
 import { SeccionesDelSitio } from "@/components/configuracion/SeccionesDelSitio";
+import { CatalogoWhatsapp } from "@/components/configuracion/CatalogoWhatsapp";
 import { ProductosDestacados } from "@/components/configuracion/ProductosDestacados";
 import { SitioConfigForm } from "@/components/configuracion/SitioConfigForm";
 
@@ -48,6 +49,7 @@ export default function ConfiguracionPage() {
               <SitioConfigForm />
               <SeccionesDelSitio />
               <ProductosDestacados />
+              <CatalogoWhatsapp />
             </>
           )}
         </div>

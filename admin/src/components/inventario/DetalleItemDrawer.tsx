@@ -3,6 +3,8 @@ import {
   Boxes,
   Camera,
   CheckCircle2,
+  ClipboardPaste,
+  ImageOff,
   ClipboardList,
   Loader2,
   PackagePlus,
@@ -12,6 +14,12 @@ import {
 import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones } from "@/lib/format";
+import {
+  leerImagenDelPortapapeles,
+  prepararImagen,
+  puedeLeerPortapapeles,
+  usePegarImagen,
+} from "@/lib/imagen";
 import {
   ESTADO_LOTE_LABELS,
   ORIGEN_LOTE_ES_ACTIVO_BIOLOGICO,
@@ -57,6 +65,7 @@ export function DetalleItemDrawer({
   const [accionEnCurso, setAccionEnCurso] = useState<string | null>(null);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const inputFotoRef = useRef<HTMLInputElement>(null);
+  const [fotoRota, setFotoRota] = useState(false);
 
   const esAnimal = itemActual.tipo === "animal_vivo";
 
@@ -86,20 +95,44 @@ export function DetalleItemDrawer({
     cargarTodo();
   }
 
-  async function subirFoto(archivo: File) {
+  async function subirFoto(original: File) {
+    if (!puedeEditar) return;
     setSubiendoFoto(true);
     setError(null);
     try {
+      const archivo = await prepararImagen(original);
       const actualizado = await api.upload<InventarioItem>(
         `/inventario/${item.id}/imagen`,
         archivo,
       );
       setItemActual(actualizado);
+      setFotoRota(false);
       onChanged();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo subir la foto.");
     } finally {
       setSubiendoFoto(false);
+    }
+  }
+
+  // Pegar con Ctrl/⌘+V mientras el panel está abierto (y no hay otra
+  // ventana encima, como el ingreso de lote).
+  usePegarImagen(
+    subirFoto,
+    puedeEditar && !subiendoFoto && !modalLote && !modalIngreso && !modalAjuste && !loteMortalidad,
+  );
+
+  async function pegarDesdePortapapeles() {
+    setError(null);
+    try {
+      const archivo = await leerImagenDelPortapapeles();
+      if (!archivo) {
+        setError("No hay ninguna imagen en el portapapeles. Copiá la foto primero.");
+        return;
+      }
+      await subirFoto(archivo);
+    } catch {
+      setError("No se pudo leer el portapapeles. Probá con Ctrl+V (⌘+V en Mac) o subí el archivo.");
     }
   }
 
@@ -147,17 +180,33 @@ export function DetalleItemDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="mb-6 flex items-center gap-4">
+          <div
+            className="mb-6 flex items-center gap-4"
+            onDragOver={puedeEditar ? (e) => e.preventDefault() : undefined}
+            onDrop={
+              puedeEditar
+                ? (e) => {
+                    e.preventDefault();
+                    const archivo = e.dataTransfer.files?.[0];
+                    if (archivo) subirFoto(archivo);
+                  }
+                : undefined
+            }
+          >
             <button
               type="button"
               onClick={() => inputFotoRef.current?.click()}
               disabled={!puedeEditar || subiendoFoto}
               className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-mist-50 ring-1 ring-abyss-900/5 disabled:cursor-not-allowed"
             >
-              {itemActual.imagenUrl ? (
+              {itemActual.imagenUrl && fotoRota ? (
+                <ImageOff className="h-6 w-6 text-amber-600/70" />
+              ) : itemActual.imagenUrl ? (
                 <img
+                  key={itemActual.imagenUrl}
                   src={`${API_URL}${itemActual.imagenUrl}`}
                   alt={itemActual.nombre}
+                  onError={() => setFotoRota(true)}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -184,11 +233,37 @@ export function DetalleItemDrawer({
                 e.target.value = "";
               }}
             />
-            <p className="text-xs text-abyss-900/45">
-              {puedeEditar
-                ? "Click en la foto para subir o cambiarla. JPG, PNG, WEBP o GIF, máximo 5 MB."
-                : "Foto del producto."}
-            </p>
+            <div className="text-xs text-abyss-900/45">
+              {puedeEditar ? (
+                <>
+                  <p>
+                    <strong className="font-semibold text-abyss-900/65">Pegá la foto</strong> con
+                    Ctrl+V (⌘+V en Mac), arrastrala acá o hacé click para elegir el archivo.
+                  </p>
+                  <p className="mt-0.5">
+                    Sirve copiarla directo desde WhatsApp. Se ajusta sola de tamaño.
+                  </p>
+                  {fotoRota && (
+                    <p className="mt-1 font-semibold text-amber-600">
+                      La foto anterior de este producto se perdió — subí una nueva.
+                    </p>
+                  )}
+                  {puedeLeerPortapapeles && (
+                    <button
+                      type="button"
+                      onClick={pegarDesdePortapapeles}
+                      disabled={subiendoFoto}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-mist-100 px-3 py-1.5 text-xs font-semibold text-abyss-900/70 hover:bg-mist-200 disabled:opacity-50"
+                    >
+                      <ClipboardPaste className="h-3.5 w-3.5" />
+                      Pegar desde el portapapeles
+                    </button>
+                  )}
+                </>
+              ) : (
+                "Foto del producto."
+              )}
+            </div>
           </div>
 
           <div className="mb-6 flex items-center justify-between rounded-xl bg-mist-50 px-4 py-3.5">

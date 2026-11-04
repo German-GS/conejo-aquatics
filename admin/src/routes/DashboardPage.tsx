@@ -10,16 +10,16 @@ import {
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { Factura } from "@/lib/facturas";
+import { numeroFactura, textoVencimiento } from "@/lib/facturas";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { StatCard } from "@/components/StatCard";
 import { formatColones } from "@/lib/format";
 import type { Permiso } from "@/lib/permisos";
-import type { Factura } from "@/lib/facturas";
-import type { InventarioItem, LoteEnCuarentena } from "@/lib/inventario";
+import { UMBRAL_STOCK_BAJO, type InventarioItem, type LoteEnCuarentena } from "@/lib/inventario";
 import type { Cliente } from "@/lib/clientes";
 
-const UMBRAL_STOCK_BAJO = 5;
 
 const ACCESOS_RAPIDOS: {
   label: string;
@@ -33,9 +33,12 @@ const ACCESOS_RAPIDOS: {
   { label: "Ver clientes", icon: Users, to: "/clientes", permiso: "clientes.gestionar" },
 ];
 
-function hoyISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+type ResumenVentas = {
+  ventasHoy: number;
+  ventasAyer: number;
+  porCobrar: number;
+  vencidas: { cantidad: number; monto: number };
+};
 
 function diasDesde(fechaISO: string): number {
   return Math.floor((Date.now() - new Date(fechaISO).getTime()) / 86_400_000);
@@ -47,14 +50,25 @@ export default function DashboardPage() {
   const puedeInventario = tienePermiso("inventario.ver");
   const puedeClientes = tienePermiso("clientes.gestionar");
 
-  const [facturas, setFacturas] = useState<Factura[] | null>(null);
+  // Ventas y por cobrar salen del libro mayor (no de sumar facturas).
+  const [resumen, setResumen] = useState<ResumenVentas | null>(null);
+  const [vencimientos, setVencimientos] = useState<Factura[] | null>(null);
   const [items, setItems] = useState<InventarioItem[] | null>(null);
   const [lotesCuarentena, setLotesCuarentena] = useState<LoteEnCuarentena[] | null>(null);
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
 
   useEffect(() => {
     if (puedeFacturacion) {
-      api.get<Factura[]>("/facturas").then(setFacturas).catch(() => setFacturas([]));
+      api
+        .get<ResumenVentas>("/facturas/resumen")
+        .then(setResumen)
+        .catch(() =>
+          setResumen({ ventasHoy: 0, ventasAyer: 0, porCobrar: 0, vencidas: { cantidad: 0, monto: 0 } }),
+        );
+      api
+        .get<Factura[]>("/facturas/vencimientos")
+        .then(setVencimientos)
+        .catch(() => setVencimientos([]));
     }
     if (puedeInventario) {
       api.get<InventarioItem[]>("/inventario").then(setItems).catch(() => setItems([]));
@@ -79,24 +93,13 @@ export default function DashboardPage() {
     month: "long",
   });
 
-  const { ventasHoy, deltaVentas, facturasPorCobrar } = useMemo(() => {
-    if (!facturas) return { ventasHoy: 0, deltaVentas: null, facturasPorCobrar: 0 };
-    const hoyStr = hoyISO();
-    const ayerStr = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    const sumarTotal = (lista: Factura[]) =>
-      lista.reduce((acc, f) => acc + Number(f.total), 0);
-    const totalHoy = sumarTotal(facturas.filter((f) => f.fechaEmision === hoyStr));
-    const totalAyer = sumarTotal(facturas.filter((f) => f.fechaEmision === ayerStr));
-    const delta =
-      totalAyer > 0
-        ? { value: `${Math.round(((totalHoy - totalAyer) / totalAyer) * 100)}%`, positive: totalHoy >= totalAyer }
-        : null;
-    return {
-      ventasHoy: totalHoy,
-      deltaVentas: delta,
-      facturasPorCobrar: facturas.filter((f) => f.estadoCobro === "por_cobrar").length,
-    };
-  }, [facturas]);
+  const deltaVentas =
+    resumen && resumen.ventasAyer > 0
+      ? {
+          value: `${Math.round(((resumen.ventasHoy - resumen.ventasAyer) / resumen.ventasAyer) * 100)}%`,
+          positive: resumen.ventasHoy >= resumen.ventasAyer,
+        }
+      : null;
 
   const stockBajo = useMemo(
     () => items?.filter((i) => i.stock > 0 && i.stock <= UMBRAL_STOCK_BAJO).length ?? 0,
@@ -119,6 +122,52 @@ export default function DashboardPage() {
         <p className="mt-1 text-sm capitalize text-abyss-900/55">{hoy}</p>
       </div>
 
+      {puedeFacturacion && vencimientos && vencimientos.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-amber-900">
+              <AlertTriangle className="h-4 w-4" />
+              Cobros por vencer
+              <span className="rounded-full bg-amber-200/70 px-2 py-0.5 text-xs font-semibold">
+                {vencimientos.length}
+              </span>
+            </h2>
+            {tienePermiso("pagos.registrar") && (
+              <Link to="/pagos" className="text-xs font-semibold text-amber-900 hover:underline">
+                Registrar pagos →
+              </Link>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-amber-900/70">
+            Facturas a crédito vencidas o que vencen en los próximos 7 días. Ese monto está en
+            cuentas por cobrar hasta que se registre el pago.
+          </p>
+          <div className="mt-3 divide-y divide-amber-200/70">
+            {vencimientos.slice(0, 5).map((f) => (
+              <div key={f.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-abyss-900">
+                    {f.cliente.nombre}
+                    <span className="ml-2 font-mono text-xs font-normal text-abyss-900/45">
+                      #{numeroFactura(f.numeroConsecutivo)}
+                    </span>
+                  </p>
+                  <p
+                    className={`text-xs font-medium ${f.vencida ? "text-red-600" : "text-amber-700"}`}
+                  >
+                    {textoVencimiento(f.diasParaVencer)}
+                  </p>
+                </div>
+                <p className="shrink-0 text-sm font-bold text-abyss-900">{formatColones(f.saldo)}</p>
+              </div>
+            ))}
+          </div>
+          {vencimientos.length > 5 && (
+            <p className="mt-2 text-xs text-amber-900/70">y {vencimientos.length - 5} más…</p>
+          )}
+        </div>
+      )}
+
       {hayKpis && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {puedeFacturacion && (
@@ -126,14 +175,21 @@ export default function DashboardPage() {
               <StatCard
                 icon={Wallet}
                 label="Ventas de hoy"
-                value={facturas ? formatColones(ventasHoy) : "—"}
+                to="/facturacion"
+                value={resumen ? formatColones(resumen.ventasHoy) : "—"}
                 delta={deltaVentas ?? undefined}
                 accent="turquoise"
               />
               <StatCard
                 icon={Receipt}
-                label="Facturas por cobrar"
-                value={facturas ? String(facturasPorCobrar) : "—"}
+                label="Por cobrar"
+                to={tienePermiso("pagos.registrar") ? "/pagos" : "/facturacion"}
+                value={resumen ? formatColones(resumen.porCobrar) : "—"}
+                delta={
+                  resumen && resumen.vencidas.cantidad > 0
+                    ? { value: `${resumen.vencidas.cantidad} vencida${resumen.vencidas.cantidad === 1 ? "" : "s"}`, positive: false }
+                    : undefined
+                }
                 accent="ocean"
               />
             </>
@@ -143,12 +199,14 @@ export default function DashboardPage() {
               <StatCard
                 icon={Clock}
                 label="Lotes en cuarentena"
+                to="/inventario?filtro=animales"
                 value={lotesCuarentena ? String(lotesCuarentena.length) : "—"}
                 accent="seafoam"
               />
               <StatCard
                 icon={AlertTriangle}
                 label="Productos con stock bajo"
+                to="/inventario?filtro=stock-bajo"
                 value={items ? String(stockBajo) : "—"}
                 delta={stockBajo > 0 ? { value: "revisar", positive: false } : undefined}
                 accent="amber"

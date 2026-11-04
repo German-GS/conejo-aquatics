@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { BarChart3, Globe, ShoppingCart } from "lucide-react";
-import { AuthProvider, RequireAdmin, RequireAuth, RequirePermiso } from "@/lib/auth";
+import { Globe, ShoppingCart } from "lucide-react";
+import { AuthProvider, RequireAdmin, RequireAuth, RequirePermiso, RequireSistema } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import LoginPage from "@/routes/LoginPage";
 import IngresoDesdeTokenPage from "@/routes/IngresoDesdeTokenPage";
@@ -12,6 +12,11 @@ import ClientesPage from "@/routes/ClientesPage";
 import ConfiguracionPage from "@/routes/ConfiguracionPage";
 import ContabilidadPage from "@/routes/ContabilidadPage";
 import FacturacionPage from "@/routes/FacturacionPage";
+import PagosPage from "@/routes/PagosPage";
+import InformesPage from "@/routes/InformesPage";
+import VentasHistoricasPage from "@/routes/VentasHistoricasPage";
+import SistemaPage from "@/routes/SistemaPage";
+import ActividadPage from "@/routes/ActividadPage";
 import ComingSoonPage from "@/routes/ComingSoonPage";
 
 // Coincide con `base` en vite.config.ts: "/ac/" en producción (dentro del
@@ -77,10 +82,42 @@ export default function App() {
               }
             />
             <Route
+              path="/sistema"
+              element={
+                <RequireSistema>
+                  <SistemaPage />
+                </RequireSistema>
+              }
+            />
+            <Route
+              path="/actividad"
+              element={
+                <RequireAdmin>
+                  <ActividadPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
               path="/informes"
               element={
                 <RequirePermiso permiso="informes.ver">
-                  <ComingSoonPage title="Informes" icon={BarChart3} />
+                  <InformesPage />
+                </RequirePermiso>
+              }
+            />
+            <Route
+              path="/ventas-historicas"
+              element={
+                <RequirePermiso permiso="informes.ver">
+                  <VentasHistoricasPage />
+                </RequirePermiso>
+              }
+            />
+            <Route
+              path="/pagos"
+              element={
+                <RequirePermiso permiso="pagos.registrar">
+                  <PagosPage />
                 </RequirePermiso>
               }
             />

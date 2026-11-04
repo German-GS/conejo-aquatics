@@ -35,7 +35,7 @@ export class ClienteJwtStrategy extends PassportStrategy(Strategy, 'cliente-jwt'
     return {
       id: cliente.id,
       nombre: cliente.nombre,
-      email: cliente.email,
+      email: cliente.email ?? '',
       tipoCliente: cliente.tipoCliente,
     };
   }

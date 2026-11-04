@@ -6,13 +6,20 @@
   --color-ocean-800: #0a3b4a;
   --color-ocean-700: #0e5c6b;
   --color-ocean-600: #117a8c;
+  --color-turquoise-600: #0d9488;
   --color-turquoise-500: #14b8a6;
   --color-turquoise-400: #2dd4bf;
   --color-turquoise-300: #5eead4;
+  --color-turquoise-200: #99f6e4;
+  --color-turquoise-50: #f0fdfa;
+  --color-seafoam-600: #059669;
   --color-seafoam-500: #10b981;
   --color-seafoam-400: #34d399;
+  --color-seafoam-100: #d1fae5;
+  --color-seafoam-50: #ecfdf5;
   --color-mist-50: #f6fbfa;
   --color-mist-100: #eaf6f4;
+  --color-mist-200: #d9eeea;
   --color-slate-750: #2b3944;
 }
 
@@ -22,13 +29,20 @@
   --color-ocean-800: var(--color-ocean-800);
   --color-ocean-700: var(--color-ocean-700);
   --color-ocean-600: var(--color-ocean-600);
+  --color-turquoise-600: var(--color-turquoise-600);
   --color-turquoise-500: var(--color-turquoise-500);
   --color-turquoise-400: var(--color-turquoise-400);
   --color-turquoise-300: var(--color-turquoise-300);
+  --color-turquoise-200: var(--color-turquoise-200);
+  --color-turquoise-50: var(--color-turquoise-50);
+  --color-seafoam-600: var(--color-seafoam-600);
   --color-seafoam-500: var(--color-seafoam-500);
   --color-seafoam-400: var(--color-seafoam-400);
+  --color-seafoam-100: var(--color-seafoam-100);
+  --color-seafoam-50: var(--color-seafoam-50);
   --color-mist-50: var(--color-mist-50);
   --color-mist-100: var(--color-mist-100);
+  --color-mist-200: var(--color-mist-200);
 }
 
 html,
@@ -70,4 +84,17 @@ body {
   border-radius: 9999px;
   background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.05));
   animation: rise linear infinite;
+}
+
+/* Impresión de informes: solo el contenido, sin menú ni barra superior. */
+@media print {
+  aside,
+  header,
+  .no-imprimir {
+    display: none !important;
+  }
+  body,
+  main {
+    background: #fff !important;
+  }
 }

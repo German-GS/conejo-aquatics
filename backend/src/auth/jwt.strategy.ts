@@ -28,6 +28,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('La cuenta ya no está activa.');
     }
 
+    // Sesión cerrada a la fuerza (o clave restablecida) después de emitirse este token.
+    if ((payload.tv ?? 0) !== usuario.tokenVersion) {
+      throw new UnauthorizedException('Tu sesión fue cerrada. Iniciá sesión de nuevo.');
+    }
+
     const overrides = usuario.permisos.map((p) => ({
       permiso: p.permiso,
       concedido: p.concedido,
@@ -38,7 +43,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       nombre: usuario.nombre,
       email: usuario.email,
       rol: usuario.rol,
-      permisos: permisosEfectivos(usuario.rol, overrides),
+      protegido: usuario.protegido,
+      permisos: permisosEfectivos(
+        usuario.rol,
+        overrides,
+        await this.usuariosService.permisosBaseDeRol(usuario.rol),
+      ),
     };
   }
 }

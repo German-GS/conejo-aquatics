@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 // con el token en el fragmento de la URL (#token=...), nunca en la query,
 // para que no quede en logs del servidor ni en el historial compartido.
 export default function IngresoDesdeTokenPage() {
-  const { establecerSesionDesdeToken } = useAuth();
+  const { establecerSesionDesdeToken, establecerSesionDesdePase } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   // Procesar el token es algo que debe pasar una sola vez: si el efecto
@@ -22,22 +22,25 @@ export default function IngresoDesdeTokenPage() {
 
     const match = window.location.hash.match(/token=([^&]+)/);
     const token = match ? decodeURIComponent(match[1]) : null;
+    // Entrada desde el Panel Conejo (portal unificado): llega un pase firmado, no un token.
+    const matchPase = window.location.hash.match(/pase=([^&]+)/);
+    const pase = matchPase ? decodeURIComponent(matchPase[1]) : null;
 
     // Limpiamos el fragmento de inmediato, exista o no el token.
     window.history.replaceState(null, "", window.location.pathname);
 
-    if (!token) {
+    if (!token && !pase) {
       navigate("/login", { replace: true });
       return;
     }
 
-    establecerSesionDesdeToken(token)
+    (pase ? establecerSesionDesdePase(pase) : establecerSesionDesdeToken(token!))
       .then(() => navigate("/", { replace: true }))
       .catch(() => {
         setError("No se pudo validar la sesión. Iniciá sesión de nuevo.");
         setTimeout(() => navigate("/login", { replace: true }), 1500);
       });
-  }, [establecerSesionDesdeToken, navigate]);
+  }, [establecerSesionDesdeToken, establecerSesionDesdePase, navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-white">

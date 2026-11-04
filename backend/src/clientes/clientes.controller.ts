@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { ipDe } from '../actividad/actividad.service.js';
 import { ClientesService } from './clientes.service.js';
 import { RegistroClienteDto } from './dto/registro-cliente.dto.js';
 import { LoginClienteDto } from './dto/login-cliente.dto.js';
@@ -10,6 +13,8 @@ import type { ClienteAutenticado } from './cliente-autenticado.interface.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import type { UsuarioAutenticado } from '../auth/usuario-autenticado.interface.js';
 import { Permiso } from '../common/enums/permiso.enum.js';
 
 // Sin JwtAuthGuard del personal a nivel de clase a propósito: registro,
@@ -26,8 +31,10 @@ export class ClientesController {
   }
 
   @Post('login')
-  login(@Body() dto: LoginClienteDto) {
-    return this.clientesService.login(dto.email, dto.password);
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  login(@Body() dto: LoginClienteDto, @Req() req: Request) {
+    return this.clientesService.login(dto.email, dto.password, ipDe(req));
   }
 
   @Get('me')
@@ -41,8 +48,8 @@ export class ClientesController {
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permiso.CLIENTES_GESTIONAR)
-  crear(@Body() dto: CrearClienteDto) {
-    return this.clientesService.crearDesdeAdmin(dto);
+  crear(@Body() dto: CrearClienteDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.clientesService.crearDesdeAdmin(dto, usuario.id);
   }
 
   @Get()
@@ -55,7 +62,11 @@ export class ClientesController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permiso.CLIENTES_GESTIONAR)
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarClienteDto) {
-    return this.clientesService.actualizar(id, dto);
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarClienteDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.clientesService.actualizar(id, dto, usuario.id);
   }
 }

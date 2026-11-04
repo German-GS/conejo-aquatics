@@ -1,9 +1,12 @@
-export type TipoCliente = "detalle" | "mayorista";
+// "anonimo" es el cliente de mostrador: lo crea el sistema, no se edita ni se elige al crear.
+export type TipoCliente = "detalle" | "mayorista" | "anonimo";
 
 export type Cliente = {
   id: string;
   nombre: string;
-  email: string;
+  email: string | null;
+  telefono?: string | null;
+  ubicacion?: string | null;
   tipoCliente: TipoCliente;
   activo: boolean;
   creadoEn: string;
@@ -12,4 +15,5 @@ export type Cliente = {
 export const TIPO_CLIENTE_LABELS: Record<TipoCliente, string> = {
   detalle: "Detalle",
   mayorista: "Mayorista",
+  anonimo: "Mostrador",
 };

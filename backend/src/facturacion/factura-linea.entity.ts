@@ -36,4 +36,17 @@ export class FacturaLinea {
 
   @Column('numeric', { precision: 12, scale: 2 })
   subtotal: string;
+
+  // Líneas que no son un producto vendido (ej. "venta sin desglose" en
+  // las ventas históricas): no cuentan en el ranking de más vendidos.
+  @Column({ type: 'boolean', name: 'es_ajuste', default: false })
+  esAjuste: boolean;
+
+  // Descuento (₡) sobre esta línea: subtotal = cantidad × precio − descuento.
+  @Column('numeric', { precision: 12, scale: 2, default: 0 })
+  descuento: string;
+
+  // Unidades ya devueltas con notas de crédito.
+  @Column('int', { name: 'cantidad_devuelta', default: 0 })
+  cantidadDevuelta: number;
 }

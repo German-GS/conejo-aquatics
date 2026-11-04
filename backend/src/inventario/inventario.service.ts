@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, IsNull, Not, Repository } from 'typeorm';
 import { InventarioItem } from './inventario-item.entity.js';
 import { Lote } from './lote.entity.js';
 import { MovimientoInventario } from './movimiento-inventario.entity.js';
@@ -14,13 +14,26 @@ import { TipoItem } from '../common/enums/tipo-item.enum.js';
 import { EstadoLote } from '../common/enums/estado-lote.enum.js';
 import { UnidadMedida } from '../common/enums/unidad-medida.enum.js';
 import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
+import { StorageService } from '../common/storage/storage.service.js';
 import { ContabilidadService } from '../contabilidad/contabilidad.service.js';
+import { ActividadService, diferencias } from '../actividad/actividad.service.js';
+import { colonesExacto as colones } from '../common/util/formato.js';
 import type { CrearItemDto } from './dto/crear-item.dto.js';
 import type { ActualizarItemDto } from './dto/actualizar-item.dto.js';
 import type { IngresarLoteDto } from './dto/ingresar-lote.dto.js';
 import type { IngresarStockDto } from './dto/ingresar-stock.dto.js';
 import { MotivoAjuste, type AjustarStockDto } from './dto/ajustar-stock.dto.js';
 import type { RegistrarMortalidadDto } from './dto/registrar-mortalidad.dto.js';
+
+// El precio al mayoreo (distribuidores) siempre tiene que ser MENOR que el
+// precio al detalle (público). Igual o mayor no se acepta.
+function verificarPrecios(detalle: number, mayoreo: number): void {
+  if (mayoreo >= detalle) {
+    throw new BadRequestException(
+      'El precio al mayoreo debe ser menor que el precio al detalle.',
+    );
+  }
+}
 
 @Injectable()
 export class InventarioService {
@@ -34,7 +47,25 @@ export class InventarioService {
     @InjectRepository(Categoria)
     private readonly categoriaRepo: Repository<Categoria>,
     private readonly contabilidadService: ContabilidadService,
+    private readonly actividad: ActividadService,
+    private readonly storage: StorageService,
   ) {}
+
+  // Campos de un producto que se siguen en la bitácora, ya en texto legible.
+  private instantanea(item: InventarioItem): Record<string, string | null> {
+    return {
+      nombre: item.nombre,
+      codigo: item.codigo,
+      tipo: item.tipo === TipoItem.ANIMAL_VIVO ? 'Animal vivo' : 'Producto general',
+      descripcion: item.descripcion,
+      unidadMedida: item.unidadMedida,
+      precioDetalle: colones(item.precioDetalle),
+      precioMayoreo: colones(item.precioMayoreo),
+      costoUnitario: item.costoUnitario != null ? colones(item.costoUnitario) : null,
+      destacado: item.destacado ? 'Sí' : 'No',
+      categoria: item.categoria?.nombre ?? null,
+    };
+  }
 
   listar(): Promise<InventarioItem[]> {
     return this.itemRepo.find({
@@ -67,6 +98,23 @@ export class InventarioService {
     });
   }
 
+  // Productos que dicen tener foto pero cuyo archivo ya no existe en el
+  // almacenamiento (se ven como imagen rota). Los que nunca tuvieron
+  // foto no entran acá.
+  async fotosFaltantes(): Promise<{ id: string; nombre: string; codigo: string | null }[]> {
+    const [items, existentes] = await Promise.all([
+      this.itemRepo.find({
+        where: { imagenUrl: Not(IsNull()) },
+        select: { id: true, nombre: true, codigo: true, imagenUrl: true },
+        order: { nombre: 'ASC' },
+      }),
+      this.storage.listarNombres(),
+    ]);
+    return items
+      .filter((i) => !existentes.has((i.imagenUrl ?? '').split('/').pop() ?? ''))
+      .map(({ id, nombre, codigo }) => ({ id, nombre, codigo }));
+  }
+
   async buscar(id: string): Promise<InventarioItem> {
     // findOne CON relations, no findOneBy: comprobado que findOne SIN
     // relations pierde columnas en esta versión de TypeORM, pero con
@@ -82,6 +130,8 @@ export class InventarioService {
 
   async crear(dto: CrearItemDto, creadoPorId: string): Promise<InventarioItem> {
     if (dto.codigo) await this.verificarCodigoDisponible(dto.codigo);
+
+    verificarPrecios(dto.precioDetalle, dto.precioMayoreo);
 
     const categoria = dto.categoriaId
       ? await this.buscarCategoria(dto.categoriaId)
@@ -101,16 +151,43 @@ export class InventarioService {
       destacado: dto.destacado ?? false,
       creadoPor: { id: creadoPorId } as InventarioItem['creadoPor'],
     });
-    return this.itemRepo.save(item);
+    const guardado = await this.itemRepo.save(item);
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'catalogo',
+      accion: 'item_crear',
+      entidadTipo: 'item',
+      entidadId: guardado.id,
+      entidadNombre: guardado.nombre,
+      descripcion: `Creó el producto «${guardado.nombre}» (detalle ${colones(guardado.precioDetalle)}, mayoreo ${colones(guardado.precioMayoreo)}).`,
+    });
+    return guardado;
   }
 
   async actualizar(
     id: string,
     dto: ActualizarItemDto,
+    usuarioId: string,
   ): Promise<InventarioItem> {
     const item = await this.buscar(id);
+    const antes = this.instantanea(item);
 
     if (dto.codigo) await this.verificarCodigoDisponible(dto.codigo, id);
+
+    // Solo si este cambio MODIFICA algún precio (el formulario reenvía los dos
+    // aunque no se hayan tocado, y no debe bloquear editar el nombre de un
+    // producto antiguo), y con los valores ya combinados (un PATCH puede
+    // traer solo uno de los dos).
+    const cambiaDetalle =
+      dto.precioDetalle !== undefined && dto.precioDetalle !== Number(item.precioDetalle);
+    const cambiaMayoreo =
+      dto.precioMayoreo !== undefined && dto.precioMayoreo !== Number(item.precioMayoreo);
+    if (cambiaDetalle || cambiaMayoreo) {
+      verificarPrecios(
+        dto.precioDetalle ?? Number(item.precioDetalle),
+        dto.precioMayoreo ?? Number(item.precioMayoreo),
+      );
+    }
 
     // No usar Object.assign(item, dto) ni {...dto}: en un PATCH parcial,
     // class-transformer deja como `undefined` (propiedad propia) cada
@@ -137,18 +214,68 @@ export class InventarioService {
         : null;
     }
 
-    return this.itemRepo.save(item);
+    const guardado = await this.itemRepo.save(item);
+    const cambios = diferencias(antes, this.instantanea(guardado), {
+      nombre: 'Nombre',
+      codigo: 'Código',
+      tipo: 'Tipo',
+      descripcion: 'Descripción',
+      unidadMedida: 'Unidad de medida',
+      precioDetalle: 'Precio al detalle',
+      precioMayoreo: 'Precio mayoreo',
+      costoUnitario: 'Costo',
+      destacado: 'Destacado',
+      categoria: 'Sección',
+    });
+    if (cambios.length > 0) {
+      await this.actividad.registrar({
+        usuarioId,
+        area: 'catalogo',
+        accion: 'item_editar',
+        entidadTipo: 'item',
+        entidadId: guardado.id,
+        entidadNombre: guardado.nombre,
+        descripcion: `Editó «${guardado.nombre}»: ${cambios.map((c) => c.campo.toLowerCase()).join(', ')}.`,
+        cambios,
+      });
+    }
+    return guardado;
   }
 
-  async eliminar(id: string): Promise<void> {
+  async eliminar(id: string, usuarioId: string): Promise<void> {
     const item = await this.buscar(id);
+    const { nombre, codigo, stock } = item;
     await this.itemRepo.remove(item);
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'catalogo',
+      accion: 'item_eliminar',
+      entidadTipo: 'item',
+      entidadId: id,
+      entidadNombre: nombre,
+      descripcion: `Eliminó el producto «${nombre}»${codigo ? ` (código ${codigo})` : ''}, que tenía ${stock} en stock.`,
+    });
   }
 
-  async guardarImagen(id: string, rutaPublica: string): Promise<InventarioItem> {
+  async guardarImagen(
+    id: string,
+    rutaPublica: string,
+    usuarioId: string,
+  ): Promise<InventarioItem> {
     const item = await this.buscar(id);
+    const tenia = item.imagenUrl;
     item.imagenUrl = rutaPublica;
-    return this.itemRepo.save(item);
+    const guardado = await this.itemRepo.save(item);
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'catalogo',
+      accion: 'item_imagen',
+      entidadTipo: 'item',
+      entidadId: guardado.id,
+      entidadNombre: guardado.nombre,
+      descripcion: `${tenia ? 'Cambió' : 'Agregó'} la foto de «${guardado.nombre}».`,
+    });
+    return guardado;
   }
 
   private async buscarCategoria(categoriaId: string): Promise<Categoria> {
@@ -239,10 +366,20 @@ export class InventarioService {
     item.costoUnitario = dto.costoUnitario.toString();
     await this.itemRepo.save(item);
 
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'lote_ingreso',
+      entidadTipo: 'lote',
+      entidadId: loteGuardado.id,
+      entidadNombre: item.nombre,
+      descripcion: `Ingresó el lote ${loteGuardado.numeroLote} de «${item.nombre}»: ${dto.cantidadIngresada} unidades a ${colones(dto.costoUnitario)} c/u (queda en cuarentena).`,
+    });
+
     return loteGuardado;
   }
 
-  async pasarLoteADisponible(loteId: string): Promise<Lote> {
+  async pasarLoteADisponible(loteId: string, usuarioId: string): Promise<Lote> {
     const lote = await this.buscarLote(loteId);
     if (lote.estado !== EstadoLote.CUARENTENA) {
       throw new BadRequestException(
@@ -250,7 +387,17 @@ export class InventarioService {
       );
     }
     lote.estado = EstadoLote.DISPONIBLE;
-    return this.loteRepo.save(lote);
+    const guardado = await this.loteRepo.save(lote);
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'inventario',
+      accion: 'lote_disponible',
+      entidadTipo: 'lote',
+      entidadId: guardado.id,
+      entidadNombre: lote.item.nombre,
+      descripcion: `Pasó el lote ${guardado.numeroLote} de «${lote.item.nombre}» de cuarentena a disponible.`,
+    });
+    return guardado;
   }
 
   async registrarMortalidad(
@@ -286,6 +433,16 @@ export class InventarioService {
     const item = await this.buscar(lote.item.id);
     item.stock = Math.max(0, item.stock - dto.cantidad);
     await this.itemRepo.save(item);
+
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'mortalidad',
+      entidadTipo: 'lote',
+      entidadId: loteGuardado.id,
+      entidadNombre: item.nombre,
+      descripcion: `Registró mortalidad de ${dto.cantidad} de «${item.nombre}» en el lote ${loteGuardado.numeroLote}.`,
+    });
 
     return loteGuardado;
   }
@@ -324,7 +481,17 @@ export class InventarioService {
 
     item.stock += dto.cantidad;
     item.costoUnitario = dto.costoUnitario.toString();
-    return this.itemRepo.save(item);
+    const guardado = await this.itemRepo.save(item);
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'stock_ingreso',
+      entidadTipo: 'item',
+      entidadId: guardado.id,
+      entidadNombre: guardado.nombre,
+      descripcion: `Ingresó ${dto.cantidad} unidades de «${guardado.nombre}» a ${colones(dto.costoUnitario)} c/u (stock: ${guardado.stock}).`,
+    });
+    return guardado;
   }
 
   async ajustarStock(
@@ -351,8 +518,19 @@ export class InventarioService {
       creadoPorId,
     });
 
+    const stockAnterior = item.stock;
     item.stock = nuevoStock;
-    return this.itemRepo.save(item);
+    const guardado = await this.itemRepo.save(item);
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'stock_ajuste',
+      entidadTipo: 'item',
+      entidadId: guardado.id,
+      entidadNombre: guardado.nombre,
+      descripcion: `Ajuste de ${dto.motivo === MotivoAjuste.MERMA ? 'merma' : 'conteo físico'} en «${guardado.nombre}»: ${dto.cantidad > 0 ? '+' : ''}${dto.cantidad} (stock ${stockAnterior} → ${nuevoStock}).`,
+    });
+    return guardado;
   }
 
   // ---- Kardex ----
@@ -387,25 +565,33 @@ export class InventarioService {
       costoUnitario: datos.costoUnitario?.toString() ?? null,
       creadoPor: { id: datos.creadoPorId } as MovimientoInventario['creadoPor'],
     });
-    const guardado = await this.movimientoRepo.save(movimiento);
-
     // El valor con el que se asienta: el que trae este movimiento puntual
     // (ingresos) o, si no trae uno, el último costo/valor conocido del
-    // ítem (mortalidad, ajustes) — nunca bloquea la operación si no hay
-    // ninguno de los dos.
+    // ítem (mortalidad, ajustes). Si no hay ninguno (o es 0) no se asienta
+    // nada — nunca bloquea la operación; ese movimiento queda visible en
+    // el control de Contabilidad como "sin valorar".
     const valorUnitario =
       datos.costoUnitario ??
       (datos.item.costoUnitario != null ? Number(datos.item.costoUnitario) : null);
 
-    await this.contabilidadService.registrarMovimientoInventario({
-      itemId: datos.item.id,
-      tipoItem: datos.item.tipo,
-      tipoMovimiento: datos.tipo,
-      cantidad: datos.cantidad,
-      valorUnitario,
-      origenLote: datos.lote?.origen ?? null,
-      descripcion: `${datos.tipo} — ${datos.item.nombre}`,
-      movimientoInventarioId: guardado.id,
+    // Movimiento y asiento se guardan juntos: si el asiento falla, el
+    // movimiento tampoco queda — kardex y mayor no pueden desfasarse.
+    const guardado = await this.movimientoRepo.manager.transaction(async (manager) => {
+      const g = await manager.getRepository(MovimientoInventario).save(movimiento);
+      await this.contabilidadService.registrarMovimientoInventario(
+        {
+          itemId: datos.item.id,
+          tipoItem: datos.item.tipo,
+          tipoMovimiento: datos.tipo,
+          cantidad: datos.cantidad,
+          valorUnitario,
+          origenLote: datos.lote?.origen ?? null,
+          descripcion: `${datos.tipo} — ${datos.item.nombre}`,
+          movimientoInventarioId: g.id,
+        },
+        manager,
+      );
+      return g;
     });
 
     return guardado;

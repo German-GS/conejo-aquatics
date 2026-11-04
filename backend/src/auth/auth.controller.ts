@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { ipDe } from '../actividad/actividad.service.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
@@ -14,9 +17,20 @@ export class AuthController {
     private readonly usuariosService: UsuariosService,
   ) {}
 
+  // Tope contra fuerza bruta: 10 intentos por minuto por IP.
   @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto.email, dto.password);
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.authService.login(dto.email, dto.password, ipDe(req));
+  }
+
+  // Entrada desde el Panel Conejo (portal unificado): cambia un pase firmado por una sesión.
+  @Post('portal')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  portal(@Body() body: { pase?: unknown }) {
+    return this.authService.loginPortal(body?.pase);
   }
 
   @Get('me')

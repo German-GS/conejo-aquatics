@@ -17,6 +17,18 @@ export const CATALOGO_CUENTAS_BASE: {
   naturaleza: NaturalezaCuenta;
 }[] = [
   {
+    codigo: '1100',
+    nombre: 'Caja y bancos',
+    tipo: TipoCuenta.ACTIVO,
+    naturaleza: NaturalezaCuenta.DEUDORA,
+  },
+  {
+    codigo: '1200',
+    nombre: 'Cuentas por cobrar clientes',
+    tipo: TipoCuenta.ACTIVO,
+    naturaleza: NaturalezaCuenta.DEUDORA,
+  },
+  {
     codigo: '1300',
     nombre: 'Inventario de mercancía general',
     tipo: TipoCuenta.ACTIVO,
@@ -41,6 +53,18 @@ export const CATALOGO_CUENTAS_BASE: {
     naturaleza: NaturalezaCuenta.ACREEDORA,
   },
   {
+    codigo: '3100',
+    nombre: 'Capital y aportes',
+    tipo: TipoCuenta.PATRIMONIO,
+    naturaleza: NaturalezaCuenta.ACREEDORA,
+  },
+  {
+    codigo: '4000',
+    nombre: 'Ventas',
+    tipo: TipoCuenta.INGRESO,
+    naturaleza: NaturalezaCuenta.ACREEDORA,
+  },
+  {
     codigo: '4100',
     nombre: 'Ganancia por reconocimiento de activos biológicos',
     tipo: TipoCuenta.INGRESO,
@@ -49,6 +73,12 @@ export const CATALOGO_CUENTAS_BASE: {
   {
     codigo: '4200',
     nombre: 'Sobrantes de inventario (conteo físico)',
+    tipo: TipoCuenta.INGRESO,
+    naturaleza: NaturalezaCuenta.ACREEDORA,
+  },
+  {
+    codigo: '4300',
+    nombre: 'Otros ingresos',
     tipo: TipoCuenta.INGRESO,
     naturaleza: NaturalezaCuenta.ACREEDORA,
   },
@@ -67,6 +97,12 @@ export const CATALOGO_CUENTAS_BASE: {
   {
     codigo: '5300',
     nombre: 'Faltantes y merma de inventario',
+    tipo: TipoCuenta.GASTO,
+    naturaleza: NaturalezaCuenta.DEUDORA,
+  },
+  {
+    codigo: '5400',
+    nombre: 'Gastos de operación',
     tipo: TipoCuenta.GASTO,
     naturaleza: NaturalezaCuenta.DEUDORA,
   },

@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
@@ -34,5 +34,23 @@ export class ContabilidadController {
     return this.contabilidadService.listarAsientos(
       n && Number.isFinite(n) ? n : undefined,
     );
+  }
+
+  // Libro mayor de una cuenta (movimientos + saldo corrido).
+  @Get('mayor/:codigo')
+  mayor(@Param('codigo') codigo: string) {
+    return this.contabilidadService.mayorDeCuenta(codigo);
+  }
+
+  // Los productos con precios sin definir bien (mayoreo igual al detalle).
+  @Get('productos-pendientes')
+  productosPendientes() {
+    return this.contabilidadService.productosPendientesDePrecio();
+  }
+
+  // Qué quedó sin asentar o sin respaldo — ver ContabilidadService.control().
+  @Get('control')
+  control() {
+    return this.contabilidadService.control();
   }
 }

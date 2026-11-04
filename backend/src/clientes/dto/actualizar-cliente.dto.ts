@@ -1,17 +1,31 @@
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { TipoCliente } from '../../common/enums/tipo-cliente.enum.js';
 
-// Solo lo que el personal puede tocar desde el panel — el cliente sigue
-// siendo dueño de su nombre/correo/contraseña (eso se edita, si acaso,
-// desde su propia sesión, no desde acá).
+// Lo que el personal puede tocar desde el panel. El correo y la contraseña
+// siguen siendo del cliente (son de su cuenta en la tienda).
 export class ActualizarClienteDto {
   @IsOptional()
   @IsBoolean()
   activo?: boolean;
 
-  // Pasar a Mayorista deja de ser una pregunta abierta: ahora es el
-  // administrador o quien tenga clientes.gestionar quien lo aprueba acá.
+  // Pasar a Mayorista lo aprueba el administrador o quien tenga clientes.gestionar.
   @IsOptional()
-  @IsEnum(TipoCliente)
-  tipoCliente?: TipoCliente;
+  @IsIn([TipoCliente.DETALLE, TipoCliente.MAYORISTA])
+  tipoCliente?: TipoCliente.DETALLE | TipoCliente.MAYORISTA;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  nombre?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  telefono?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  ubicacion?: string;
 }

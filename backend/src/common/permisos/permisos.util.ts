@@ -13,12 +13,15 @@ export type OverridePermiso = { permiso: Permiso; concedido: boolean };
 export function permisosEfectivos(
   rol: Rol,
   overrides: OverridePermiso[] = [],
+  // Permisos del perfil ya ajustados por el administrador (ver PermisoRol). Si no
+  // se pasa, se usan los de fábrica.
+  baseRol?: Iterable<Permiso>,
 ): Set<Permiso> {
   if (rol === Rol.ADMINISTRADOR) {
     return new Set(Object.values(Permiso));
   }
 
-  const base = new Set(PERMISOS_POR_DEFECTO[rol] ?? []);
+  const base = new Set(baseRol ?? PERMISOS_POR_DEFECTO[rol] ?? []);
   for (const { permiso, concedido } of overrides) {
     if (concedido) base.add(permiso);
     else base.delete(permiso);

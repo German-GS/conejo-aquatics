@@ -33,6 +33,7 @@ async function manejarRespuesta<T>(res: Response): Promise<T> {
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
+    if (res.status === 503 && data?.code === "MANTENIMIENTO") window.dispatchEvent(new CustomEvent("mantenimiento", { detail: data.message }));
     const message = Array.isArray(data?.message)
       ? data.message.join(", ")
       : (data?.message ?? `Error ${res.status}`);

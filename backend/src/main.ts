@@ -4,10 +4,22 @@ import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { MonitorService } from './sistema/monitor.service.js';
+import { contextoPeticion } from './common/contexto-peticion.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
+
+  // Detrás de Cloud Run (un proxy): así req.ip es la IP real del cliente y
+  // el límite de intentos y la bitácora de seguridad no ven siempre la del proxy.
+  app.set('trust proxy', 1);
+
+  // Guarda la IP de la petición para que la bitácora de actividad la anote en todo lo que se haga.
+  app.use((req: { ip?: string }, _res: unknown, next: () => void) => contextoPeticion.run({ ip: req.ip ?? null }, next));
+
+  // Métricas del servidor y presencia de las cuentas (pantalla "Estado del sistema" del panel).
+  app.use(app.get(MonitorService).middleware());
 
   app.use(
     helmet({

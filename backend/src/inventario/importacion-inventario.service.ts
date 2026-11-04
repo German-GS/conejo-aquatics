@@ -7,6 +7,7 @@ import { InventarioItem } from './inventario-item.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
 import { TipoItem } from '../common/enums/tipo-item.enum.js';
 import { UnidadMedida } from '../common/enums/unidad-medida.enum.js';
+import { ActividadService } from '../actividad/actividad.service.js';
 import { slugify } from '../common/utils/slugify.js';
 import type { FilaImportacionDto } from './dto/importar-inventario.dto.js';
 
@@ -26,8 +27,9 @@ const COLUMNAS = {
   modelo: (t: string) => t === 'modelo',
   descripcion: (t: string) => t.includes('descripcion'),
   costo: (t: string) => t.includes('costo'),
-  // "P. Venta" en este archivo es el precio al que le vendían a otros
-  // acuarios (mayoreo), no el precio público — ver aclaración del dueño.
+  // "P. Venta" es el precio al público (unitario = detalle). El precio de
+  // mayoreo (distribuidores) es el costo — así quedó definido en el
+  // catálogo (mayoreo = costo, detalle = costo + 50 %).
   ventaMayoreo: (t: string) => t.includes('venta'),
 };
 
@@ -91,10 +93,9 @@ export class ImportacionInventarioService {
   constructor(
     @InjectRepository(InventarioItem)
     private readonly itemRepo: Repository<InventarioItem>,
-    @InjectRepository(Categoria)
-    private readonly categoriaRepo: Repository<Categoria>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly actividad: ActividadService,
   ) {}
 
   async previsualizar(buffer: Buffer): Promise<PrevisualizacionImportacion> {
@@ -195,7 +196,7 @@ export class ImportacionInventarioService {
     filas: FilaImportacionDto[],
     creadoPorId: string,
   ): Promise<ResumenImportacion> {
-    return this.dataSource.transaction(async (manager) => {
+    const resumen = await this.dataSource.transaction(async (manager) => {
       const categoriaRepo = manager.getRepository(Categoria);
       const itemRepo = manager.getRepository(InventarioItem);
 
@@ -232,6 +233,19 @@ export class ImportacionInventarioService {
         }
         codigosVistos.add(f.codigo);
 
+        // Sin un costo válido (mayor que 0 y menor que el precio de venta) no
+        // hay de dónde sacar el mayoreo, y el mayoreo siempre debe ser menor
+        // que el detalle: la fila se omite en vez de inventar un precio.
+        const costo = f.costoUnitario ?? 0;
+        if (!(costo > 0 && costo < f.precioMayoreo)) {
+          omitidos.push({
+            codigo: f.codigo,
+            motivo:
+              'Sin costo válido (mayor que 0 y menor que el precio de venta): no se puede definir el precio al mayoreo.',
+          });
+          continue;
+        }
+
         const yaExiste = await itemRepo.exists({ where: { codigo: f.codigo } });
         if (yaExiste) {
           omitidos.push({ codigo: f.codigo, motivo: 'Ya existe un ítem con ese código.' });
@@ -258,10 +272,9 @@ export class ImportacionInventarioService {
             tipo: TipoItem.PRODUCTO_GENERAL,
             descripcion: f.descripcion ?? null,
             unidadMedida: UnidadMedida.UNIDAD,
-            // Precio público no viene en este archivo — queda en 0 a
-            // propósito para que salte a la vista qué falta completar.
-            precioDetalle: '0',
-            precioMayoreo: f.precioMayoreo.toString(),
+            // "P. Venta" del archivo = precio al público; mayoreo = costo.
+            precioDetalle: f.precioMayoreo.toString(),
+            precioMayoreo: costo.toString(),
             costoUnitario: f.costoUnitario?.toString() ?? null,
             stock: 0,
             categoria: subseccion,
@@ -275,6 +288,16 @@ export class ImportacionInventarioService {
 
       return { creados: itemsACrear.length, categoriasCreadas, omitidos };
     });
+
+    // Fuera de la transacción: la bitácora nunca debe poder tumbar la importación.
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'importacion',
+      entidadTipo: 'importacion',
+      descripcion: `Importó un catálogo desde Excel: ${resumen.creados} productos creados, ${resumen.omitidos.length} omitidos${resumen.categoriasCreadas.length ? `, ${resumen.categoriasCreadas.length} secciones nuevas` : ''}.`,
+    });
+    return resumen;
   }
 
   private async slugUnico(

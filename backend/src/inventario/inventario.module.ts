@@ -8,6 +8,7 @@ import { Categoria } from '../catalogo/categoria.entity.js';
 import { ContabilidadModule } from '../contabilidad/contabilidad.module.js';
 import { InventarioService } from './inventario.service.js';
 import { ImportacionInventarioService } from './importacion-inventario.service.js';
+import { ExportacionInventarioService } from './exportacion-inventario.service.js';
 import { InventarioController } from './inventario.controller.js';
 
 @Module({
@@ -16,7 +17,7 @@ import { InventarioController } from './inventario.controller.js';
     PassportModule.register({ defaultStrategy: 'jwt' }),
     ContabilidadModule,
   ],
-  providers: [InventarioService, ImportacionInventarioService],
+  providers: [InventarioService, ImportacionInventarioService, ExportacionInventarioService],
   controllers: [InventarioController],
   exports: [InventarioService],
 })

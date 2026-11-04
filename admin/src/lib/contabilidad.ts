@@ -35,3 +35,28 @@ export type AsientoContable = {
   lineas: LineaAsiento[];
   creadoEn: string;
 };
+
+export type MovimientoMayor = {
+  asientoId: string;
+  fecha: string;
+  descripcion: string;
+  debe: number;
+  haber: number;
+  saldo: number;
+};
+
+export type MayorDeCuenta = {
+  cuenta: { codigo: string; nombre: string; tipo: TipoCuenta; naturaleza: "deudora" | "acreedora" };
+  movimientos: MovimientoMayor[];
+  saldo: number;
+};
+
+export type ControlContable = {
+  productosDetalleIgualMayoreo: number;
+  movimientosSinAsiento: { tipo: string; cantidad: number }[];
+  asientosSinOrigen: number;
+  asientosDescuadrados: number;
+  totalDebe: number;
+  totalHaber: number;
+  cuadra: boolean;
+};

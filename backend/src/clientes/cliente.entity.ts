@@ -18,11 +18,20 @@ export class Cliente {
   @Column({ type: 'varchar', length: 120 })
   nombre: string;
 
-  @Column({ type: 'varchar', unique: true, length: 160 })
-  email: string;
+  // Null para clientes importados de registros históricos (Excel de
+  // ventas pasadas): existen para poder facturarles, no tienen cuenta
+  // en la tienda en línea ni forma de iniciar sesión.
+  @Column({ type: 'varchar', unique: true, length: 160, nullable: true })
+  email: string | null;
 
-  @Column({ type: 'varchar', name: 'password_hash' })
-  passwordHash: string;
+  @Column({ type: 'varchar', name: 'password_hash', nullable: true })
+  passwordHash: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  telefono: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  ubicacion: string | null;
 
   @Column({
     type: 'enum',

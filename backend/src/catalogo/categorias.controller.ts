@@ -5,6 +5,8 @@ import { ActualizarCategoriaDto } from './dto/actualizar-categoria.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import type { UsuarioAutenticado } from '../auth/usuario-autenticado.interface.js';
 import { Permiso } from '../common/enums/permiso.enum.js';
 
 // Sin @RequirePermissions a nivel de clase a propósito: el árbol de
@@ -24,20 +26,24 @@ export class CategoriasController {
 
   @Post()
   @RequirePermissions(Permiso.CATALOGO_GESTIONAR)
-  crear(@Body() dto: CrearCategoriaDto) {
-    return this.categoriasService.crear(dto);
+  crear(@Body() dto: CrearCategoriaDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.categoriasService.crear(dto, usuario.id);
   }
 
   @Patch(':id')
   @RequirePermissions(Permiso.CATALOGO_GESTIONAR)
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarCategoriaDto) {
-    return this.categoriasService.actualizar(id, dto);
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarCategoriaDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.categoriasService.actualizar(id, dto, usuario.id);
   }
 
   @Delete(':id')
   @RequirePermissions(Permiso.CATALOGO_GESTIONAR)
-  async eliminar(@Param('id') id: string) {
-    await this.categoriasService.eliminar(id);
+  async eliminar(@Param('id') id: string, @CurrentUser() usuario: UsuarioAutenticado) {
+    await this.categoriasService.eliminar(id, usuario.id);
     return { eliminado: true };
   }
 }

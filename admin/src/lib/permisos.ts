@@ -17,7 +17,10 @@ export const PERMISOS = [
   "clientes.gestionar",
   "informes.ver",
   "facturacion.gestionar",
+  "facturacion.anular",
   "contabilidad.ver",
+  "pagos.registrar",
+  "facturacion.descuentos",
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -32,7 +35,58 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   "clientes.gestionar": "Gestionar clientes",
   "informes.ver": "Ver informes",
   "facturacion.gestionar": "Gestionar facturación",
+  "facturacion.anular": "Anular facturas",
   "contabilidad.ver": "Ver contabilidad",
+  "pagos.registrar": "Registrar pagos (cobros)",
+  "facturacion.descuentos": "Dar descuentos sin límite y vender bajo el costo",
+};
+
+// Qué puede hacer quien tenga cada permiso (para la pantalla de perfiles).
+export const PERMISO_FUNCIONES: Record<Permiso, string[]> = {
+  "inventario.ver": [
+    "Ver el inventario, los lotes en cuarentena y el historial de movimientos de cada producto",
+  ],
+  "inventario.crear": [
+    "Agregar productos nuevos",
+    "Ingresar stock y lotes",
+    "Importar productos desde Excel",
+  ],
+  "inventario.editar": [
+    "Editar productos y subir sus fotos",
+    "Ajustar el stock (conteos, mermas)",
+    "Pasar lotes a disponibles y registrar mortalidad",
+  ],
+  "inventario.eliminar": ["Eliminar productos del inventario"],
+  "catalogo.gestionar": [
+    "Administrar categorías y productos destacados",
+    "Editar las secciones de la tienda en línea",
+  ],
+  "pos.vender": ["Vender en el punto de venta"],
+  "clientes.gestionar": [
+    "Ver, crear y editar clientes",
+    "Activar o desactivar clientes y aprobar su paso a mayorista",
+  ],
+  "informes.ver": [
+    "Ver los informes de ventas, cobros y cuentas por cobrar",
+    "Ver las ventas históricas",
+  ],
+  "facturacion.gestionar": [
+    "Emitir facturas (con descuento hasta el máximo de la política)",
+    "Ver, imprimir y descargar facturas",
+    "Importar ventas históricas",
+  ],
+  "facturacion.anular": [
+    "Anular facturas emitidas (se reversan la venta, el costo y los cobros, y la mercancía vuelve al inventario)",
+  ],
+  "pagos.registrar": [
+    "Registrar y anular cobros de facturas",
+    "Emitir notas de crédito (devoluciones) y devolver dinero al cliente",
+  ],
+  "facturacion.descuentos": [
+    "Dar descuentos por encima del máximo permitido",
+    "Vender por debajo del costo",
+  ],
+  "contabilidad.ver": ["Ver el libro mayor, los asientos y los estados contables"],
 };
 
 export const PERMISO_GRUPOS: { titulo: string; permisos: Permiso[] }[] = [
@@ -50,9 +104,22 @@ export const PERMISO_GRUPOS: { titulo: string; permisos: Permiso[] }[] = [
     permisos: ["pos.vender", "clientes.gestionar", "catalogo.gestionar"],
   },
   {
-    titulo: "Administración",
-    permisos: ["informes.ver", "facturacion.gestionar", "contabilidad.ver"],
+    titulo: "Facturación y cobros",
+    permisos: ["facturacion.gestionar", "facturacion.anular", "facturacion.descuentos", "pagos.registrar"],
   },
+  {
+    titulo: "Informes y contabilidad",
+    permisos: ["informes.ver", "contabilidad.ver"],
+  },
+];
+
+// Funciones que NO se delegan: son siempre del Administrador.
+export const FUNCIONES_SOLO_ADMIN = [
+  "Crear y editar personal, cambiar roles y dar permisos a personas",
+  "Ver la bitácora de Actividad",
+  "Usar la consola de Sistema y las correcciones contables",
+  "Fijar el descuento máximo de la política de facturación",
+  "Cambiar la configuración del sitio",
 ];
 
 export const ROLES = ["administrador", "bodeguero", "vendedor"] as const;
@@ -62,12 +129,4 @@ export const ROL_LABELS: Record<RolUsuario, string> = {
   administrador: "Administrador",
   bodeguero: "Bodeguero",
   vendedor: "Vendedor",
-};
-
-// Lo mismo que PERMISOS_POR_DEFECTO del backend, solo para mostrar en la UI
-// cuáles vienen "de fábrica" con el rol antes de que el admin ajuste nada.
-export const PERMISOS_POR_DEFECTO_ROL: Record<RolUsuario, Permiso[]> = {
-  administrador: [...PERMISOS],
-  bodeguero: ["inventario.ver", "inventario.crear", "inventario.editar"],
-  vendedor: ["clientes.gestionar", "facturacion.gestionar"],
 };

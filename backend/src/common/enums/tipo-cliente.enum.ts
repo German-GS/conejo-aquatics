@@ -5,4 +5,7 @@
 export enum TipoCliente {
   DETALLE = 'detalle',
   MAYORISTA = 'mayorista',
+  // Cliente de mostrador: un único cliente del sistema, sin correo ni cuenta, para
+  // ventas al paso (siempre de contado). Lo crea el sistema solo; no se edita.
+  ANONIMO = 'anonimo',
 }

@@ -5,10 +5,14 @@ import {
   FileText,
   Fish,
   Globe,
+  HandCoins,
   Home,
   IdCard,
+  History,
+  Trophy,
   Landmark,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Tags,
   Users,
@@ -23,6 +27,7 @@ const NAV: {
   icon: typeof Home;
   end?: boolean;
   soloAdmin?: boolean;
+  soloSistema?: boolean;
   permiso?: Permiso;
 }[] = [
   { to: "/", label: "Inicio", icon: Home, end: true },
@@ -32,8 +37,12 @@ const NAV: {
   { to: "/clientes", label: "Clientes", icon: Users, permiso: "clientes.gestionar" },
   { to: "/tienda-web", label: "Tienda en línea", icon: Globe, permiso: "clientes.gestionar" },
   { to: "/personal", label: "Personal", icon: IdCard, soloAdmin: true },
+  { to: "/actividad", label: "Actividad", icon: History, soloAdmin: true },
+  { to: "/sistema", label: "Sistema", icon: ShieldCheck, soloSistema: true },
   { to: "/informes", label: "Informes", icon: BarChart3, permiso: "informes.ver" },
+  { to: "/ventas-historicas", label: "Ventas históricas", icon: Trophy, permiso: "informes.ver" },
   { to: "/facturacion", label: "Facturación", icon: FileText, permiso: "facturacion.gestionar" },
+  { to: "/pagos", label: "Registrar pagos", icon: HandCoins, permiso: "pagos.registrar" },
   { to: "/contabilidad", label: "Contabilidad", icon: Landmark, permiso: "contabilidad.ver" },
 ];
 
@@ -48,7 +57,9 @@ export function Sidebar({
   const esAdmin = session?.rol === "administrador";
   const items = NAV.filter(
     (item) =>
-      (!item.soloAdmin || esAdmin) && (!item.permiso || tienePermiso(item.permiso)),
+      (!item.soloAdmin || esAdmin) &&
+      (!item.soloSistema || session?.protegido) &&
+      (!item.permiso || tienePermiso(item.permiso)),
   );
   const puedeConfigurar = tienePermiso("catalogo.gestionar");
 

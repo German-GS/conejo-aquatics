@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
-import { Loader2, ShieldCheck, X } from "lucide-react";
+import { Loader2, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import {
+  PERMISO_FUNCIONES,
   PERMISO_GRUPOS,
   PERMISO_LABELS,
-  PERMISOS_POR_DEFECTO_ROL,
   ROL_LABELS,
   type Permiso,
   type RolUsuario,
 } from "@/lib/permisos";
+import { Interruptor } from "@/components/Interruptor";
 
 type PermisosResponse = {
   rol: RolUsuario;
   efectivos: Permiso[];
+  delRol: Permiso[];
   overrides: { permiso: Permiso; concedido: boolean }[];
 };
 
@@ -29,19 +31,17 @@ export function PermisosPanel({
   const [error, setError] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<Permiso | null>(null);
 
-  async function cargar() {
-    try {
-      const res = await api.get<PermisosResponse>(
-        `/usuarios/${usuarioId}/permisos`,
-      );
-      setData(res);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudieron cargar los permisos.");
-    }
-  }
-
   useEffect(() => {
-    cargar();
+    let vigente = true;
+    api
+      .get<PermisosResponse>(`/usuarios/${usuarioId}/permisos`)
+      .then((res) => vigente && setData(res))
+      .catch((err) => {
+        if (vigente) setError(err instanceof ApiError ? err.message : "No se pudieron cargar los permisos.");
+      });
+    return () => {
+      vigente = false;
+    };
   }, [usuarioId]);
 
   async function toggle(permiso: Permiso, concedidoActual: boolean) {
@@ -61,7 +61,20 @@ export function PermisosPanel({
     }
   }
 
-  const defaultsDelRol = data ? PERMISOS_POR_DEFECTO_ROL[data.rol] : [];
+  const defaultsDelRol = data?.delRol ?? [];
+  const [restableciendo, setRestableciendo] = useState(false);
+
+  async function restablecer() {
+    setRestableciendo(true);
+    setError(null);
+    try {
+      setData(await api.delete<PermisosResponse>(`/usuarios/${usuarioId}/permisos`));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo restablecer.");
+    } finally {
+      setRestableciendo(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-abyss-950/40">
@@ -108,6 +121,25 @@ export function PermisosPanel({
                   {error}
                 </p>
               )}
+              {data.efectivos.length !== defaultsDelRol.length ||
+              data.efectivos.some((p) => !defaultsDelRol.includes(p)) ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  <span>Esta persona tiene ajustes que la separan de su perfil.</span>
+                  <button
+                    type="button"
+                    onClick={restablecer}
+                    disabled={restableciendo || pendiente !== null}
+                    className="flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {restableciendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                    Volver al perfil
+                  </button>
+                </div>
+              ) : (
+                <p className="rounded-xl bg-mist-50 px-4 py-3 text-sm text-abyss-900/55">
+                  Esta persona tiene exactamente los permisos de su perfil. Activá o quitá lo que necesite distinto.
+                </p>
+              )}
               {PERMISO_GRUPOS.map((grupo) => (
                 <div key={grupo.titulo}>
                   <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-abyss-900/40">
@@ -126,9 +158,20 @@ export function PermisosPanel({
                             <p className="text-sm font-medium text-abyss-900">
                               {PERMISO_LABELS[permiso]}
                             </p>
-                            {esDelRol && (
-                              <p className="text-xs text-abyss-900/40">
-                                Incluido por su rol
+                            <ul className="mt-0.5 space-y-0.5 text-xs text-abyss-900/45">
+                              {PERMISO_FUNCIONES[permiso].map((f) => (
+                                <li key={f}>· {f}</li>
+                              ))}
+                            </ul>
+                            {concedido === esDelRol ? (
+                              <p className="mt-1 text-[11px] text-abyss-900/40">
+                                {esDelRol ? "Lo tiene por su perfil" : "No lo tiene su perfil"}
+                              </p>
+                            ) : (
+                              <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                                {concedido
+                                  ? "Agregado solo a esta persona (su perfil no lo trae)"
+                                  : "Quitado solo a esta persona (su perfil sí lo trae)"}
                               </p>
                             )}
                           </div>
@@ -136,22 +179,7 @@ export function PermisosPanel({
                             {pendiente === permiso && (
                               <Loader2 className="h-3.5 w-3.5 animate-spin text-abyss-900/30" />
                             )}
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={concedido}
-                              disabled={pendiente !== null}
-                              onClick={() => toggle(permiso, concedido)}
-                              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                                concedido ? "bg-turquoise-500" : "bg-abyss-900/15"
-                              }`}
-                            >
-                              <span
-                                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                                  concedido ? "translate-x-5" : "translate-x-0"
-                                }`}
-                              />
-                            </button>
+                            <Interruptor activo={concedido} disabled={pendiente !== null} onClick={() => toggle(permiso, concedido)} />
                           </div>
                         </label>
                       );

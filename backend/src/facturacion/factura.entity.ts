@@ -12,6 +12,8 @@ import {
 import { Cliente } from '../clientes/cliente.entity.js';
 import { Usuario } from '../usuarios/usuario.entity.js';
 import { EstadoCobroFactura } from '../common/enums/estado-cobro-factura.enum.js';
+import { CondicionPago } from '../common/enums/condicion-pago.enum.js';
+import { TipoVenta } from '../common/enums/tipo-venta.enum.js';
 import { FacturaLinea } from './factura-linea.entity.js';
 
 // Facturación interna — documento de venta con numeración consecutiva,
@@ -39,8 +41,58 @@ export class Factura {
   @Column({ type: 'date', name: 'fecha_emision' })
   fechaEmision: Date;
 
+  // Venta al por mayor o al detalle (ver tipo-venta.enum.ts).
+  @Column({ type: 'enum', enum: TipoVenta, name: 'tipo_venta', default: TipoVenta.DETALLE })
+  tipoVenta: TipoVenta;
+
+  // Contado se cobra al emitir (se registra el pago en el mismo acto).
+  // Crédito vence `diasCredito` días después de la emisión; el saldo
+  // queda en Cuentas por cobrar (1200) hasta que se registren pagos.
+  @Column({
+    type: 'enum',
+    enum: CondicionPago,
+    name: 'condicion_pago',
+    default: CondicionPago.CREDITO,
+  })
+  condicionPago: CondicionPago;
+
+  @Column({ type: 'int', name: 'dias_credito', nullable: true })
+  diasCredito: number | null;
+
   @Column({ type: 'date', name: 'fecha_vencimiento', nullable: true })
   fechaVencimiento: Date | null;
+
+  // Venta pasada cargada desde un registro externo (Excel). NO movió
+  // inventario ni generó asientos: no existe en el kardex ni en el
+  // mayor. Se ve y se imprime con su fecha original, pero sus montos no
+  // entran a los totales contables.
+  @Column({ type: 'boolean', default: false })
+  historica: boolean;
+
+  // Clave estable de la fila de origen: hace repetible la importación
+  // (la misma venta nunca se carga dos veces).
+  @Column({ type: 'varchar', length: 200, name: 'origen_clave', unique: true, nullable: true })
+  origenClave: string | null;
+
+  // Rebaja sobre la suma de las líneas (precio de lista − lo cobrado).
+  @Column('numeric', { precision: 12, scale: 2, default: 0 })
+  descuento: string;
+
+  @Column({ type: 'text', nullable: true })
+  nota: string | null;
+
+  // Por qué se dio descuento (obligatorio cuando hay alguno).
+  @Column({ type: 'varchar', length: 200, name: 'motivo_descuento', nullable: true })
+  motivoDescuento: string | null;
+
+  // «A nombre de»: para anotar quién compró cuando el cliente es el de mostrador.
+  @Column({ type: 'varchar', length: 120, name: 'nombre_cliente', nullable: true })
+  nombreCliente: string | null;
+
+  // Total devuelto con notas de crédito. El total EFECTIVO de la factura es
+  // total − devuelto; se mantiene en la misma transacción que cada nota.
+  @Column('numeric', { precision: 12, scale: 2, default: 0 })
+  devuelto: string;
 
   @OneToMany(() => FacturaLinea, (linea) => linea.factura, { cascade: true })
   lineas: Relation<FacturaLinea>[];

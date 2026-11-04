@@ -7,5 +7,7 @@ export interface UsuarioAutenticado {
   nombre: string;
   email: string;
   rol: Rol;
+  // Administrador del sistema (cuenta protegida): único que ve la consola de Sistema.
+  protegido: boolean;
   permisos: Set<Permiso>;
 }

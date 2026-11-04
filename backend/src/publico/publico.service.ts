@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InventarioItem } from '../inventario/inventario-item.entity.js';
 import { CategoriasService } from '../catalogo/categorias.service.js';
 import { SitioService } from '../sitio/sitio.service.js';
@@ -26,6 +27,7 @@ export class PublicoService {
     private readonly itemRepo: Repository<InventarioItem>,
     private readonly categoriasService: CategoriasService,
     private readonly sitioService: SitioService,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   categorias() {
@@ -52,5 +54,66 @@ export class PublicoService {
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });
+  }
+
+  // ---- Catálogo para WhatsApp (Meta Commerce Manager) ----
+  // Meta lee esta lista por internet cada cierto tiempo y arma con ella el catálogo
+  // de WhatsApp Business. Solo datos públicos: precio de detalle, nada de costos ni
+  // precios de mayoreo. Los productos sin foto o sin precio no se pueden publicar
+  // (Meta los rechaza), así que se dejan fuera y se cuentan aparte.
+  async catalogoWhatsapp(baseApi: string) {
+    const filas = (await this.dataSource.query(`
+      SELECT i.id, i.nombre, i.descripcion, i.precio_detalle AS precio, i.imagen_url AS imagen,
+             c.nombre AS categoria,
+             CASE WHEN i.tipo = 'animal_vivo'
+                  THEN COALESCE((SELECT SUM(l.cantidad_disponible) FROM lotes l
+                                  WHERE l.item_id = i.id AND l.estado = 'disponible'), 0)
+                  ELSE i.stock END AS disponible
+      FROM inventario_items i LEFT JOIN categorias c ON c.id = i.categoria_id
+      ORDER BY i.nombre
+    `)) as {
+      id: string;
+      nombre: string;
+      descripcion: string | null;
+      precio: string;
+      imagen: string | null;
+      categoria: string | null;
+      disponible: string | number;
+    }[];
+
+    const sitio = process.env.CATALOGO_SITIO_URL ?? 'https://conejo-motors.web.app/ac';
+    const publicables = filas.filter((f) => f.imagen && Number(f.precio) > 0);
+    const resumen = {
+      total: filas.length,
+      publicados: publicables.length,
+      sinFoto: filas.filter((f) => !f.imagen).length,
+      sinPrecio: filas.filter((f) => f.imagen && !(Number(f.precio) > 0)).length,
+      agotados: publicables.filter((f) => Number(f.disponible) <= 0).length,
+    };
+    const limpiar = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const celda = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const encabezado = [
+      'id', 'title', 'description', 'availability', 'condition', 'price',
+      'link', 'image_link', 'brand', 'product_type',
+    ];
+    const lineas = publicables.map((f) => {
+      const titulo = limpiar(f.nombre).slice(0, 200);
+      const imagen = f.imagen!.startsWith('http') ? f.imagen! : `${baseApi}${f.imagen}`;
+      return [
+        f.id,
+        titulo,
+        limpiar(f.descripcion || f.nombre).slice(0, 5000),
+        Number(f.disponible) > 0 ? 'in stock' : 'out of stock',
+        'new',
+        `${Number(f.precio).toFixed(2)} CRC`,
+        sitio,
+        imagen,
+        'Conejo Aquatics',
+        f.categoria ?? '',
+      ]
+        .map((v) => celda(String(v)))
+        .join(',');
+    });
+    return { csv: [encabezado.join(','), ...lineas].join('\n') + '\n', resumen };
   }
 }

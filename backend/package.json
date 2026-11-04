@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.0.1",
+  "version": "1.14.0",
   "description": "",
   "author": "",
   "private": true,
@@ -20,7 +20,8 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "seed": "tsx src/database/seed.ts"
+    "seed": "tsx src/database/seed.ts",
+    "ventas-historicas": "nest build && node dist/ventas-historicas/cli.js"
   },
   "dependencies": {
     "@google-cloud/storage": "^8.4.0",

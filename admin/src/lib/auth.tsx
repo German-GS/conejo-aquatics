@@ -8,6 +8,8 @@ type Session = {
   nombre: string;
   email: string;
   rol: RolUsuario;
+  // Administrador del sistema (cuenta protegida): ve la consola de Sistema.
+  protegido?: boolean;
   permisos: Permiso[];
 };
 
@@ -15,6 +17,7 @@ type AuthContextValue = {
   session: Session | null;
   login: (email: string, password: string) => Promise<void>;
   establecerSesionDesdeToken: (token: string) => Promise<void>;
+  establecerSesionDesdePase: (pase: string) => Promise<void>;
   logout: () => void;
   tienePermiso: (permiso: Permiso) => boolean;
 };
@@ -60,6 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Entrada desde el Panel Conejo: el pase firmado se cambia por una sesión normal.
+  const establecerSesionDesdePase = useCallback(async (pase: string) => {
+    const data = await api.post<{ accessToken: string; usuario: Session }>("/auth/portal", { pase });
+    setToken(data.accessToken);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(data.usuario));
+    setSession(data.usuario);
+  }, []);
+
   const logout = useCallback(() => {
     clearToken();
     localStorage.removeItem(SESSION_KEY);
@@ -73,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, login, establecerSesionDesdeToken, logout, tienePermiso }}
+      value={{ session, login, establecerSesionDesdeToken, establecerSesionDesdePase, logout, tienePermiso }}
     >
       {children}
     </AuthContext.Provider>
@@ -99,6 +110,12 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 // Para rutas exclusivas de administrador (ej. Personal). No reemplaza la
 // verificación real del backend — es solo para que la UI no muestre ni
 // deje entrar por URL directa a algo que el servidor igual va a rechazar.
+export function RequireSistema({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  if (!session?.protegido) return <Navigate to="/" replace />;
+  return children;
+}
+
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const { session } = useAuth();
 

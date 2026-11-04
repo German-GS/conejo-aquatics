@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Bell, ChevronDown, KeyRound, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Menu, Search } from "lucide-react";
+import { Notificaciones } from "@/components/layout/Notificaciones";
+import { BuscadorGlobal } from "@/components/layout/BuscadorGlobal";
 import { useAuth } from "@/lib/auth";
 import { CambiarPasswordModal } from "@/components/CambiarPasswordModal";
 
@@ -7,6 +9,7 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { session, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [buscarMovil, setBuscarMovil] = useState(false);
 
   const initials = (session?.nombre ?? "?").slice(0, 2).toUpperCase();
 
@@ -20,23 +23,32 @@ export function Topbar({ onOpenMobile }: { onOpenMobile: () => void }) {
         <Menu className="h-5 w-5" />
       </button>
 
-      <div className="relative hidden max-w-xs flex-1 sm:block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
-        <input
-          type="search"
-          placeholder="Buscar producto, lote, cliente…"
-          className="w-full rounded-full border border-abyss-900/10 bg-mist-50 py-2 pl-9 pr-3.5 text-sm outline-none transition-colors placeholder:text-abyss-900/35 focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/15"
-        />
+      <div className="hidden max-w-sm flex-1 sm:block">
+        <BuscadorGlobal />
       </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
-        <button
-          aria-label="Notificaciones"
-          className="relative rounded-full p-2.5 text-abyss-900/60 hover:bg-mist-100"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-seafoam-500 ring-2 ring-white" />
-        </button>
+      {/* En celular la barra no cabe: un ícono abre la búsqueda a todo el ancho. */}
+      <button
+        aria-label="Buscar"
+        onClick={() => setBuscarMovil(true)}
+        className="ml-auto rounded-full p-2.5 text-abyss-900/60 hover:bg-mist-100 sm:hidden"
+      >
+        <Search className="h-5 w-5" />
+      </button>
+      {buscarMovil && (
+        <div className="fixed inset-x-0 top-0 z-50 flex items-center gap-2 bg-white p-3 shadow-lg sm:hidden">
+          <BuscadorGlobal autoFocus onCerrar={() => setBuscarMovil(false)} />
+          <button
+            onClick={() => setBuscarMovil(false)}
+            className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-semibold text-abyss-900/60"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center gap-1.5 sm:ml-auto">
+        <Notificaciones />
 
         <div className="relative">
           <button

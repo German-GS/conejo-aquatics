@@ -43,6 +43,12 @@ export class MovimientoInventario {
   })
   costoUnitario: string | null;
 
+  // Factura que originó este movimiento (ventas y sus devoluciones por
+  // anulación). Sin FK a propósito: el kardex no depende del módulo de
+  // facturación.
+  @Column({ type: 'uuid', name: 'factura_id', nullable: true })
+  facturaId: string | null;
+
   @ManyToOne(() => Usuario, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'creado_por_id' })
   creadoPor: Relation<Usuario> | null;

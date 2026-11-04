@@ -1,31 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { Factura } from './factura.entity.js';
-
-// currencyDisplay: 'code' a propósito — el glyph ₡ (U+20A1) no existe
-// en la codificación WinAnsi que usan las 14 fuentes base de PDFKit, así
-// que sale como "¡" en el PDF. "CRC" es ASCII puro, sale bien siempre.
-const formatoColones = new Intl.NumberFormat('es-CR', {
-  style: 'currency',
-  currency: 'CRC',
-  currencyDisplay: 'code',
-  maximumFractionDigits: 0,
-});
-
-function colones(valor: string | number): string {
-  return formatoColones.format(Number(valor));
-}
-
-function numeroFactura(n: number): string {
-  return String(n).padStart(6, '0');
-}
-
-function fecha(valor: Date | string): string {
-  return new Date(valor).toLocaleDateString('es-CR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
+import { colonesPdf as colones, fechaLarga as fecha } from '../common/pdf/formato-pdf.js';
+import { numeroFactura } from '../common/util/numero.js';
 
 // Genera el PDF de una factura ya emitida — NO es un comprobante
 // electrónico ante Hacienda, es el documento interno de la venta
@@ -51,11 +27,14 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
   doc
     .fontSize(9)
     .fillColor('#444')
-    .text(`Emitida: ${fecha(factura.fechaEmision)}`)
+    .text(`Emitida: ${fecha(factura.fechaEmision)}${factura.historica ? ' (venta histórica)' : ''}`)
+    .text(`Tipo de venta: ${factura.tipoVenta === 'mayoreo' ? 'al por mayor' : 'al detalle'}`)
     .text(
-      factura.fechaVencimiento
-        ? `Vence: ${fecha(factura.fechaVencimiento)}`
-        : 'Sin fecha de vencimiento',
+      factura.condicionPago === 'credito'
+        ? `Condición: crédito a ${factura.diasCredito} días — vence ${
+            factura.fechaVencimiento ? fecha(factura.fechaVencimiento) : '—'
+          }`
+        : 'Condición: contado',
     );
 
   doc.moveDown(1);
@@ -63,9 +42,15 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
   doc
     .fontSize(10)
     .fillColor('#333')
-    .text(factura.cliente.nombre)
-    .text(factura.cliente.email)
-    .text(factura.cliente.tipoCliente === 'mayorista' ? 'Cliente mayorista' : 'Cliente al detalle');
+    .text(
+      factura.nombreCliente
+        ? `${factura.nombreCliente}${factura.cliente.tipoCliente === 'anonimo' ? ' (cliente de mostrador)' : ` — ${factura.cliente.nombre}`}`
+        : factura.cliente.nombre,
+    );
+  const contacto = [factura.cliente.telefono, factura.cliente.email, factura.cliente.ubicacion]
+    .filter(Boolean)
+    .join(' · ');
+  if (contacto) doc.text(contacto);
 
   doc.moveDown(1.2);
 
@@ -110,7 +95,8 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
   factura.lineas.forEach((linea, indice) => {
     doc.fontSize(9);
     const alturaTexto = doc.heightOfString(linea.descripcion, { width: col.desc.width });
-    const alturaFila = Math.max(FILA_MIN, alturaTexto + PAD_V * 2 - 4);
+    const tieneDescuento = Number(linea.descuento) > 0;
+    const alturaFila = Math.max(FILA_MIN, alturaTexto + PAD_V * 2 - 4 + (tieneDescuento ? 11 : 0));
 
     // Si la fila no cabe antes del margen inferior, se abre página nueva
     // y se repite el encabezado — una factura con muchas líneas no debe
@@ -140,6 +126,14 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
         width: col.subtotal.width,
         align: 'right',
       });
+    if (tieneDescuento) {
+      doc
+        .fontSize(7.5)
+        .fillColor('#b45309')
+        .text(`Descuento: -${colones(linea.descuento)}`, col.desc.x, y + PAD_V - 2 + alturaTexto + 1, {
+          width: col.desc.width,
+        });
+    }
 
     doc
       .moveTo(tablaX, y + alturaFila)
@@ -154,19 +148,50 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
     doc.addPage();
     y = doc.page.margins.top;
   }
+  const sumaLineas = factura.lineas.reduce((acc, l) => acc + Number(l.subtotal), 0);
+  const xTot = col.subtotal.x - 90;
+  const lineaTotal = (texto: string, color = '#444') => {
+    doc.fontSize(9).fillColor(color).text(texto, xTot, y, { width: 197, align: 'right' });
+    y += 16;
+  };
+  const totalNeto = Number(factura.total) - Number(factura.devuelto ?? 0);
+  if (Number(factura.descuento) > 0 || Number(factura.devuelto ?? 0) > 0) {
+    lineaTotal(`Subtotal: ${colones(sumaLineas)}`);
+  }
+  if (Number(factura.descuento) > 0) {
+    lineaTotal(`Descuento: -${colones(factura.descuento)}`, '#b45309');
+  }
   doc
     .fontSize(12)
     .fillColor('#0f4c5c')
-    .text(`Total: ${colones(factura.total)}`, col.subtotal.x - 90, y, {
-      width: 197,
-      align: 'right',
-    });
+    .text(`Total: ${colones(factura.total)}`, xTot, y, { width: 197, align: 'right' });
+  y += 20;
+  if (Number(factura.devuelto ?? 0) > 0) {
+    lineaTotal(`Notas de crédito: -${colones(factura.devuelto)}`, '#b45309');
+    doc
+      .fontSize(10)
+      .fillColor('#0f4c5c')
+      .text(`Total neto: ${colones(totalNeto)}`, xTot, y, { width: 197, align: 'right' });
+    y += 18;
+  }
+
+  // Observaciones y motivo del descuento (a la izquierda, bajo la tabla).
+  const observaciones = [
+    factura.motivoDescuento ? `Motivo del descuento: ${factura.motivoDescuento}` : null,
+    factura.nota ? `Observaciones: ${factura.nota}` : null,
+  ].filter(Boolean) as string[];
+  if (observaciones.length > 0) {
+    y += 6;
+    doc.fontSize(8.5).fillColor('#555').text(observaciones.join('\n'), tablaX, y, { width: tablaAncho - 220 });
+  }
 
   doc
     .fontSize(8)
     .fillColor('#999')
     .text(
-      'Documento interno de venta — no constituye comprobante electrónico ante el Ministerio de Hacienda.',
+      factura.historica
+        ? 'Venta histórica registrada desde archivo — documento interno, no constituye comprobante electrónico ante el Ministerio de Hacienda.'
+        : 'Documento interno de venta — no constituye comprobante electrónico ante el Ministerio de Hacienda.',
       50,
       700,
       { width: 512, align: 'center' },

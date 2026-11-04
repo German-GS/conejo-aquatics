@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Loader2, Plus, Search, Users } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { TIPO_CLIENTE_LABELS, type Cliente, type TipoCliente } from "@/lib/clientes";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
-
-function formatFecha(iso: string): string {
-  return new Date(iso).toLocaleDateString("es-CR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+import { formatFecha } from "@/lib/format";
+import { Interruptor } from "@/components/Interruptor";
 
 export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busqueda, setBusqueda] = useState("");
+  // /clientes?buscar=<texto>: llega con la búsqueda ya puesta (lo usa la búsqueda global).
+  const [params] = useSearchParams();
+  const [busqueda, setBusqueda] = useState(params.get("buscar") ?? "");
   const [pendiente, setPendiente] = useState<string | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
 
@@ -49,7 +46,8 @@ export default function ClientesPage() {
     const q = busqueda.trim().toLowerCase();
     if (!q) return clientes;
     return clientes.filter(
-      (c) => c.nombre.toLowerCase().includes(q) || c.email.toLowerCase().includes(q),
+      (c) => c.nombre.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q) ||
+        (c.telefono ?? "").includes(q),
     );
   }, [clientes, busqueda]);
 
@@ -61,7 +59,7 @@ export default function ClientesPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-abyss-900">Clientes</h1>
           <p className="mt-1 text-sm text-abyss-900/55">
-            Cuentas de la tienda en línea — activalas/desactivalas y aprobá el paso
+            Clientes de la tienda y de facturación — activalos/desactivalos y aprobá el paso
             a mayorista
             {clientes && `. ${clientes.length} en total, ${mayoristasCount} mayoristas`}.
           </p>
@@ -80,7 +78,7 @@ export default function ClientesPage() {
         <input
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar por nombre o correo…"
+          placeholder="Buscar por nombre, correo o teléfono…"
           className="w-full rounded-xl border border-abyss-900/10 bg-mist-50 py-2.5 pl-9 pr-3.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20"
         />
       </div>
@@ -104,10 +102,27 @@ export default function ClientesPage() {
               {clientesFiltrados?.map((cliente) => (
                 <tr key={cliente.id} className="transition-colors hover:bg-mist-50/60">
                   <td className="px-5 py-3.5">
-                    <p className="font-medium text-abyss-900">{cliente.nombre}</p>
-                    <p className="text-xs text-abyss-900/45">{cliente.email}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 font-medium text-abyss-900">
+                      {cliente.nombre}
+                      {cliente.tipoCliente === "anonimo" && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                          Mostrador
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-abyss-900/45">
+                      {cliente.email ?? ([cliente.telefono, cliente.ubicacion].filter(Boolean).join(" · ") || "Sin correo")}
+                    </p>
                   </td>
                   <td className="px-5 py-3.5">
+                    {cliente.tipoCliente === "anonimo" ? (
+                      <span
+                        title="Lo administra el sistema: se usa para ventas sin cliente registrado (siempre de contado)."
+                        className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
+                      >
+                        {TIPO_CLIENTE_LABELS.anonimo}
+                      </span>
+                    ) : (
                     <select
                       value={cliente.tipoCliente}
                       disabled={pendiente === cliente.id}
@@ -120,12 +135,15 @@ export default function ClientesPage() {
                           : "bg-mist-100 text-abyss-900/60"
                       }`}
                     >
-                      {Object.entries(TIPO_CLIENTE_LABELS).map(([valor, etiqueta]) => (
-                        <option key={valor} value={valor}>
-                          {etiqueta}
-                        </option>
-                      ))}
+                      {Object.entries(TIPO_CLIENTE_LABELS)
+                        .filter(([valor]) => valor !== "anonimo")
+                        .map(([valor, etiqueta]) => (
+                          <option key={valor} value={valor}>
+                            {etiqueta}
+                          </option>
+                        ))}
                     </select>
+                    )}
                   </td>
                   <td className="px-5 py-3.5 text-abyss-900/60">
                     {formatFecha(cliente.creadoEn)}
@@ -135,22 +153,7 @@ export default function ClientesPage() {
                       {pendiente === cliente.id && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-abyss-900/30" />
                       )}
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={cliente.activo}
-                        disabled={pendiente === cliente.id}
-                        onClick={() => actualizar(cliente, { activo: !cliente.activo })}
-                        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                          cliente.activo ? "bg-turquoise-500" : "bg-abyss-900/15"
-                        }`}
-                      >
-                        <span
-                          className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                            cliente.activo ? "translate-x-5" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
+                      <Interruptor activo={cliente.activo} disabled={pendiente === cliente.id || cliente.tipoCliente === "anonimo"} onClick={() => actualizar(cliente, { activo: !cliente.activo })} />
                       <span className="text-xs text-abyss-900/45">
                         {cliente.activo ? "Activo" : "Inactivo"}
                       </span>

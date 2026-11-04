@@ -2,9 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Loader2, Megaphone, PanelTop, Phone } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { SitioConfig } from "@/lib/sitio";
-
-const inputClase =
-  "w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20";
+import { inputClase } from "@/lib/estilos";
 
 function Campo({
   label,

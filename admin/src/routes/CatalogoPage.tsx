@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Boxes, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -6,6 +7,13 @@ import type { InventarioItem } from "@/lib/inventario";
 import type { NodoCategoria } from "@/lib/categorias";
 import { ArbolCategoriasNav } from "@/components/catalogo/ArbolCategoriasNav";
 import { ProductoCard } from "@/components/catalogo/ProductoCard";
+import { CatalogoFiltros } from "@/components/catalogo/CatalogoFiltros";
+import {
+  FILTROS_INICIALES,
+  aplicarFiltros,
+  hayFiltrosActivos,
+  type FiltrosCatalogo,
+} from "@/lib/catalogo-filtros";
 import { ItemFormModal } from "@/components/inventario/ItemFormModal";
 import { DetalleItemDrawer } from "@/components/inventario/DetalleItemDrawer";
 
@@ -23,11 +31,21 @@ export default function CatalogoPage() {
   // catálogo, pero con datos limitados (sin costo) y sin poder abrir el
   // detalle completo de cada producto — eso sí requiere inventario.ver.
   const puedeVerInventario = tienePermiso("inventario.ver");
+  const puedeEditar = tienePermiso("inventario.editar");
 
   const [arbol, setArbol] = useState<NodoCategoria[] | null>(null);
   const [items, setItems] = useState<InventarioItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seleccionada, setSeleccionada] = useState<NodoCategoria | null>(null);
+  // Productos cuya foto ya no existe en el almacenamiento (solo quien puede reponerlas).
+  const [fotosPerdidas, setFotosPerdidas] = useState<Set<string>>(new Set());
+  // Desde la nota de Contabilidad se llega con ?filtro=provisional.
+  const [params] = useSearchParams();
+  const [filtros, setFiltros] = useState<FiltrosCatalogo>({
+    ...FILTROS_INICIALES,
+    precioProvisional: params.get("filtro") === "provisional",
+    busqueda: params.get("buscar") ?? "",
+  });
   const [modalAbierto, setModalAbierto] = useState(false);
   const [itemDetalle, setItemDetalle] = useState<InventarioItem | null>(null);
 
@@ -48,6 +66,13 @@ export default function CatalogoPage() {
 
   useEffect(() => {
     cargar();
+    if (puedeEditar) {
+      api
+        .get<{ id: string }[]>("/inventario/fotos-faltantes")
+        .then((r) => setFotosPerdidas(new Set(r.map((x) => x.id))))
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const idsRamaSeleccionada = useMemo(
@@ -55,13 +80,20 @@ export default function CatalogoPage() {
     [seleccionada],
   );
 
-  const itemsFiltrados = useMemo(() => {
+  // Primero la sección elegida en el árbol; sobre esa selección se aplican
+  // búsqueda y filtros, y el conteo "X de Y" cuenta contra la sección.
+  const itemsDeLaSeccion = useMemo(() => {
     if (!items) return null;
     if (!idsRamaSeleccionada) return items;
     return items.filter(
       (item) => item.categoria && idsRamaSeleccionada.has(item.categoria.id),
     );
   }, [items, idsRamaSeleccionada]);
+
+  const itemsFiltrados = useMemo(
+    () => (itemsDeLaSeccion ? aplicarFiltros(itemsDeLaSeccion, filtros, fotosPerdidas) : null),
+    [itemsDeLaSeccion, filtros, fotosPerdidas],
+  );
 
   const sinClasificarCount = items?.filter((i) => !i.categoria).length ?? 0;
 
@@ -93,6 +125,15 @@ export default function CatalogoPage() {
           {error}
         </p>
       )}
+
+      {itemsDeLaSeccion && itemsFiltrados && (
+          <CatalogoFiltros
+            filtros={filtros}
+            onChange={setFiltros}
+            total={itemsDeLaSeccion.length}
+            mostrados={itemsFiltrados.length}
+          />
+        )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]">
         <div className="rounded-2xl border border-abyss-900/5 bg-white p-3 lg:h-fit lg:sticky lg:top-6">
@@ -126,7 +167,7 @@ export default function CatalogoPage() {
           )}
         </div>
 
-        <div>
+        <div className="min-w-0">
           {!itemsFiltrados ? (
             <p className="px-1 py-10 text-center text-sm text-abyss-900/40">
               Cargando…
@@ -135,9 +176,11 @@ export default function CatalogoPage() {
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-abyss-900/10 px-5 py-16 text-center">
               <Boxes className="h-8 w-8 text-abyss-900/20" />
               <p className="text-sm text-abyss-900/45">
-                {seleccionada
-                  ? "Todavía no hay productos clasificados en esta sección."
-                  : "Todavía no hay nada en el inventario."}
+                {hayFiltrosActivos(filtros)
+                  ? "Ningún producto coincide con la búsqueda o los filtros."
+                  : seleccionada
+                    ? "Todavía no hay productos clasificados en esta sección."
+                    : "Todavía no hay nada en el inventario."}
               </p>
             </div>
           ) : (
@@ -146,6 +189,7 @@ export default function CatalogoPage() {
                 <ProductoCard
                   key={item.id}
                   item={item}
+                  fotoPerdida={fotosPerdidas.has(item.id)}
                   onClick={puedeVerInventario ? () => setItemDetalle(item) : () => {}}
                 />
               ))}

@@ -23,6 +23,9 @@ export const PERMISOS_POR_DEFECTO: Record<
   [Rol.VENDEDOR]: [
     Permiso.CLIENTES_GESTIONAR,
     Permiso.FACTURACION_GESTIONAR,
+    // Hasta que el permiso de anular se separó, quien facturaba también anulaba: se
+    // conserva para no quitarle nada a nadie; el administrador lo puede quitar.
+    Permiso.FACTURACION_ANULAR,
     // Ni INVENTARIO_VER ni POS_VENDER vienen por defecto: un vendedor
     // trabaja desde Facturación, no maneja el inventario crudo ni el
     // punto de venta. Si un vendedor puntual también hace de bodeguero

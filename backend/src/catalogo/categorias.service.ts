@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ActividadService, diferencias } from '../actividad/actividad.service.js';
 import { Categoria } from './categoria.entity.js';
 import { InventarioItem } from '../inventario/inventario-item.entity.js';
 import { slugify } from '../common/utils/slugify.js';
@@ -22,6 +23,7 @@ export class CategoriasService {
     private readonly categoriaRepo: Repository<Categoria>,
     @InjectRepository(InventarioItem)
     private readonly itemRepo: Repository<InventarioItem>,
+    private readonly actividad: ActividadService,
   ) {}
 
   private listarPlano(): Promise<Categoria[]> {
@@ -50,7 +52,7 @@ export class CategoriasService {
     return raices;
   }
 
-  async crear(dto: CrearCategoriaDto): Promise<Categoria> {
+  async crear(dto: CrearCategoriaDto, usuarioId: string): Promise<Categoria> {
     let parent: Categoria | null = null;
     if (dto.parentId) {
       parent = await this.categoriaRepo.findOneBy({ id: dto.parentId });
@@ -64,12 +66,34 @@ export class CategoriasService {
       parent,
       orden: dto.orden ?? 0,
     });
-    return this.categoriaRepo.save(categoria);
+    const guardada = await this.categoriaRepo.save(categoria);
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'catalogo',
+      accion: 'categoria_crear',
+      entidadTipo: 'categoria',
+      entidadId: guardada.id,
+      entidadNombre: guardada.nombre,
+      descripcion: `Creó la sección «${guardada.nombre}»${parent ? ` dentro de «${parent.nombre}»` : ''}.`,
+    });
+    return guardada;
   }
 
-  async actualizar(id: string, dto: ActualizarCategoriaDto): Promise<Categoria> {
-    const categoria = await this.categoriaRepo.findOneBy({ id });
+  async actualizar(
+    id: string,
+    dto: ActualizarCategoriaDto,
+    usuarioId: string,
+  ): Promise<Categoria> {
+    const categoria = await this.categoriaRepo.findOne({
+      where: { id },
+      relations: { parent: true },
+    });
     if (!categoria) throw new NotFoundException('Categoría no encontrada.');
+    const antes = {
+      nombre: categoria.nombre,
+      orden: String(categoria.orden),
+      parent: categoria.parent?.nombre ?? null,
+    };
 
     if (dto.nombre !== undefined) categoria.nombre = dto.nombre;
     if (dto.orden !== undefined) categoria.orden = dto.orden;
@@ -92,10 +116,32 @@ export class CategoriasService {
       }
     }
 
-    return this.categoriaRepo.save(categoria);
+    const guardada = await this.categoriaRepo.save(categoria);
+    const cambios = diferencias(
+      antes,
+      {
+        nombre: guardada.nombre,
+        orden: String(guardada.orden),
+        parent: guardada.parent?.nombre ?? null,
+      },
+      { nombre: 'Nombre', orden: 'Orden', parent: 'Dentro de' },
+    );
+    if (cambios.length > 0) {
+      await this.actividad.registrar({
+        usuarioId,
+        area: 'catalogo',
+        accion: 'categoria_editar',
+        entidadTipo: 'categoria',
+        entidadId: guardada.id,
+        entidadNombre: guardada.nombre,
+        descripcion: `Editó la sección «${guardada.nombre}»: ${cambios.map((c) => c.campo.toLowerCase()).join(', ')}.`,
+        cambios,
+      });
+    }
+    return guardada;
   }
 
-  async eliminar(id: string): Promise<void> {
+  async eliminar(id: string, usuarioId: string): Promise<void> {
     const categoria = await this.categoriaRepo.findOneBy({ id });
     if (!categoria) throw new NotFoundException('Categoría no encontrada.');
 
@@ -117,7 +163,17 @@ export class CategoriasService {
       );
     }
 
+    const nombre = categoria.nombre;
     await this.categoriaRepo.remove(categoria);
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'catalogo',
+      accion: 'categoria_eliminar',
+      entidadTipo: 'categoria',
+      entidadId: id,
+      entidadNombre: nombre,
+      descripcion: `Eliminó la sección «${nombre}».`,
+    });
   }
 
   /** ¿`posibleDescendienteId` está en el subárbol de `raizId`? */

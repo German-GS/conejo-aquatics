@@ -63,6 +63,7 @@ async function seed() {
     email,
     passwordHash,
     rol: Rol.ADMINISTRADOR,
+    protegido: true,
   });
   await usuarioRepo.save(admin);
 

@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
@@ -54,6 +54,17 @@ export class StorageService {
       () => false,
     );
     return existe ? { stream: createReadStream(ruta), tipo } : null;
+  }
+
+  // Nombres de todos los archivos guardados — para detectar productos
+  // cuya foto ya no existe (ej. subidas antes de pasar al bucket).
+  async listarNombres(): Promise<Set<string>> {
+    if (this.bucket) {
+      const [archivos] = await this.bucket.getFiles({ prefix: 'inventario/' });
+      return new Set(archivos.map((a) => a.name.replace(/^inventario\//, '')).filter(Boolean));
+    }
+    const nombres = await readdir(CARPETA_LOCAL).catch(() => [] as string[]);
+    return new Set(nombres);
   }
 
   private tipoDe(nombre: string): string {

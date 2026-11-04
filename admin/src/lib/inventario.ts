@@ -95,6 +95,7 @@ export const TIPO_MOVIMIENTO_LABELS: Record<string, string> = {
   ajuste_conteo: "Ajuste — conteo",
   venta_pos: "Venta en tienda",
   venta_web: "Venta en línea",
+  venta_factura: "Venta (factura)",
   devolucion_venta: "Devolución",
 };
 
@@ -107,3 +108,21 @@ export type MovimientoInventario = {
   creadoPor: { nombre: string } | null;
   creadoEn: string;
 };
+
+// Con este stock o menos (y más de 0) un producto cuenta como "stock bajo".
+export const UMBRAL_STOCK_BAJO = 5;
+
+export type FiltroInventario = "todos" | "stock-bajo" | "sin-stock" | "animales";
+
+export function coincideFiltro(item: InventarioItem, filtro: FiltroInventario): boolean {
+  switch (filtro) {
+    case "stock-bajo":
+      return item.stock > 0 && item.stock <= UMBRAL_STOCK_BAJO;
+    case "sin-stock":
+      return item.stock === 0;
+    case "animales":
+      return item.tipo === "animal_vivo";
+    default:
+      return true;
+  }
+}

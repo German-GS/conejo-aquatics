@@ -7,6 +7,8 @@ import {
   Param,
   Patch,
   Post,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -14,9 +16,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { extname } from 'node:path';
-import type { Express } from 'express';
+import type { Express, Response } from 'express';
 import { InventarioService } from './inventario.service.js';
 import { ImportacionInventarioService } from './importacion-inventario.service.js';
+import { ExportacionInventarioService } from './exportacion-inventario.service.js';
 import { StorageService } from '../common/storage/storage.service.js';
 import { CrearItemDto } from './dto/crear-item.dto.js';
 import { ActualizarItemDto } from './dto/actualizar-item.dto.js';
@@ -38,6 +41,7 @@ export class InventarioController {
   constructor(
     private readonly inventarioService: InventarioService,
     private readonly importacionService: ImportacionInventarioService,
+    private readonly exportacionService: ExportacionInventarioService,
     private readonly storage: StorageService,
   ) {}
 
@@ -56,11 +60,31 @@ export class InventarioController {
     return this.inventarioService.listarCatalogo();
   }
 
+  // Descarga del inventario en Excel (sin fotos). Antes de @Get(':id') a propósito.
+  @Get('exportar.xlsx')
+  @RequirePermissions(Permiso.INVENTARIO_VER)
+  async exportar(@Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const { buffer, nombre } = await this.exportacionService.excel();
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${nombre}"`,
+    });
+    return new StreamableFile(buffer);
+  }
+
   // Para el dashboard — agregado entre todos los ítems, no por uno solo.
   @Get('lotes/cuarentena')
   @RequirePermissions(Permiso.INVENTARIO_VER)
   lotesEnCuarentena() {
     return this.inventarioService.lotesEnCuarentena();
+  }
+
+  // Productos con la foto perdida (para volver a subirla). Antes de
+  // @Get(':id') a propósito.
+  @Get('fotos-faltantes')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  fotosFaltantes() {
+    return this.inventarioService.fotosFaltantes();
   }
 
   // --- Importación masiva desde Excel ---
@@ -112,8 +136,11 @@ export class InventarioController {
 
   @Post('lotes/:loteId/disponible')
   @RequirePermissions(Permiso.INVENTARIO_EDITAR)
-  pasarLoteADisponible(@Param('loteId') loteId: string) {
-    return this.inventarioService.pasarLoteADisponible(loteId);
+  pasarLoteADisponible(
+    @Param('loteId') loteId: string,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.inventarioService.pasarLoteADisponible(loteId, usuario.id);
   }
 
   @Post('lotes/:loteId/mortalidad')
@@ -182,8 +209,12 @@ export class InventarioController {
 
   @Patch(':id')
   @RequirePermissions(Permiso.INVENTARIO_EDITAR)
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarItemDto) {
-    return this.inventarioService.actualizar(id, dto);
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarItemDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.inventarioService.actualizar(id, dto, usuario.id);
   }
 
   @Post(':id/imagen')
@@ -201,12 +232,13 @@ export class InventarioController {
   async subirImagen(
     @Param('id') id: string,
     @UploadedFile() archivo: Express.Multer.File,
+    @CurrentUser() usuario: UsuarioAutenticado,
   ) {
     if (!archivo) throw new BadRequestException('No se recibió ninguna imagen.');
     const extension = extname(archivo.originalname).toLowerCase();
     const nombre = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
     await this.storage.guardar(nombre, archivo.buffer);
-    return this.inventarioService.guardarImagen(id, `/uploads/inventario/${nombre}`);
+    return this.inventarioService.guardarImagen(id, `/uploads/inventario/${nombre}`, usuario.id);
   }
 
   // Solo Administrador por defecto. Un Bodeguero solo llega hasta acá si
@@ -214,8 +246,8 @@ export class InventarioController {
   // (PATCH /usuarios/:id/permisos) — ver PermissionsGuard.
   @Delete(':id')
   @RequirePermissions(Permiso.INVENTARIO_ELIMINAR)
-  async eliminar(@Param('id') id: string) {
-    await this.inventarioService.eliminar(id);
+  async eliminar(@Param('id') id: string, @CurrentUser() usuario: UsuarioAutenticado) {
+    await this.inventarioService.eliminar(id, usuario.id);
     return { eliminado: true };
   }
 }

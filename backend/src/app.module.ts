@@ -14,6 +14,13 @@ import { AccesoModule } from './acceso/acceso.module.js';
 import { ContabilidadModule } from './contabilidad/contabilidad.module.js';
 import { SitioModule } from './sitio/sitio.module.js';
 import { FacturacionModule } from './facturacion/facturacion.module.js';
+import { ActividadModule } from './actividad/actividad.module.js';
+import { RegistroActividad } from './actividad/registro-actividad.entity.js';
+import { BusquedaModule } from './busqueda/busqueda.module.js';
+import { NotificacionesModule } from './notificaciones/notificaciones.module.js';
+import { SistemaModule } from './sistema/sistema.module.js';
+import { InformesModule } from './informes/informes.module.js';
+import { VentasHistoricasModule } from './ventas-historicas/ventas-historicas.module.js';
 import { StorageModule } from './common/storage/storage.module.js';
 import { Usuario } from './usuarios/usuario.entity.js';
 import { UsuarioPermiso } from './usuarios/usuario-permiso.entity.js';
@@ -28,12 +35,17 @@ import { LineaAsiento } from './contabilidad/linea-asiento.entity.js';
 import { SitioConfig } from './sitio/sitio-config.entity.js';
 import { Factura } from './facturacion/factura.entity.js';
 import { FacturaLinea } from './facturacion/factura-linea.entity.js';
+import { Pago } from './facturacion/pago.entity.js';
+import { PermisoRol } from './usuarios/permiso-rol.entity.js';
+import { NotaCredito } from './facturacion/nota-credito.entity.js';
+import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 120 }],
+      errorMessage: 'Demasiados intentos seguidos. Esperá un minuto y volvé a probar.',
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -59,6 +71,11 @@ import { FacturaLinea } from './facturacion/factura-linea.entity.js';
           SitioConfig,
           Factura,
           FacturaLinea,
+          Pago,
+          NotaCredito,
+          NotaCreditoLinea,
+          PermisoRol,
+          RegistroActividad,
         ],
         // Solo en desarrollo: sincroniza el esquema desde las entidades
         // sin migraciones manuales. Antes de producción esto se reemplaza
@@ -76,6 +93,12 @@ import { FacturaLinea } from './facturacion/factura-linea.entity.js';
     ContabilidadModule,
     SitioModule,
     FacturacionModule,
+    InformesModule,
+    VentasHistoricasModule,
+    SistemaModule,
+    NotificacionesModule,
+    BusquedaModule,
+    ActividadModule,
     StorageModule,
   ],
   controllers: [AppController],

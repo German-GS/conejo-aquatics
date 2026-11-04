@@ -1,4 +1,5 @@
-import { Boxes, Star } from "lucide-react";
+import { useState } from "react";
+import { Boxes, ImageOff, Star } from "lucide-react";
 import { API_URL } from "@/lib/api";
 import { formatColones } from "@/lib/format";
 import { TIPO_ITEM_LABELS, type InventarioItem } from "@/lib/inventario";
@@ -6,22 +7,36 @@ import { TIPO_ITEM_LABELS, type InventarioItem } from "@/lib/inventario";
 export function ProductoCard({
   item,
   onClick,
+  fotoPerdida = false,
 }: {
   item: InventarioItem;
   onClick: () => void;
+  // El servidor ya sabe que el archivo de la foto no existe.
+  fotoPerdida?: boolean;
 }) {
+  // Si la imagen no carga (404), en vez del ícono roto del navegador con el
+  // nombre encima se muestra un aviso claro.
+  const [fallo, setFallo] = useState(false);
+  const mostrarFoto = !!item.imagenUrl && !fotoPerdida && !fallo;
+
   return (
     <button
       onClick={onClick}
       className="group flex flex-col overflow-hidden rounded-2xl border border-abyss-900/5 bg-white text-left shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-square w-full overflow-hidden bg-mist-50">
-        {item.imagenUrl ? (
+        {mostrarFoto ? (
           <img
             src={`${API_URL}${item.imagenUrl}`}
-            alt={item.nombre}
+            alt=""
+            onError={() => setFallo(true)}
             className="h-full w-full object-cover transition-transform group-hover:scale-105"
           />
+        ) : item.imagenUrl ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-amber-600/70">
+            <ImageOff className="h-9 w-9" />
+            <span className="text-[11px] font-semibold">Falta la foto</span>
+          </div>
         ) : (
           <div className="flex h-full w-full items-center justify-center text-abyss-900/20">
             <Boxes className="h-10 w-10" />

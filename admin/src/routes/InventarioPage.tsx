@@ -1,19 +1,46 @@
-import { useEffect, useState } from "react";
-import { Boxes, Eye, FileSpreadsheet, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Award, Boxes, Download, Eye, FileSpreadsheet, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones } from "@/lib/format";
-import { TIPO_ITEM_LABELS, type InventarioItem } from "@/lib/inventario";
+import { descargarBlob } from "@/lib/sistema";
+import {
+  TIPO_ITEM_LABELS,
+  UMBRAL_STOCK_BAJO,
+  coincideFiltro,
+  type FiltroInventario,
+  type InventarioItem,
+} from "@/lib/inventario";
 import { ItemFormModal } from "@/components/inventario/ItemFormModal";
 import { DetalleItemDrawer } from "@/components/inventario/DetalleItemDrawer";
 import { ImportarExcelModal } from "@/components/inventario/ImportarExcelModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { TOP_MAS_VENDIDOS, type MasVendidos } from "@/lib/ventas-historicas";
+
+const FILTROS: { clave: FiltroInventario; label: string }[] = [
+  { clave: "todos", label: "Todos" },
+  { clave: "stock-bajo", label: `Stock bajo (1–${UMBRAL_STOCK_BAJO})` },
+  { clave: "sin-stock", label: "Sin stock" },
+  { clave: "animales", label: "Animales vivos" },
+];
 
 export default function InventarioPage() {
   const { tienePermiso } = useAuth();
   const puedeCrear = tienePermiso("inventario.crear");
   const puedeEditar = tienePermiso("inventario.editar");
   const puedeEliminar = tienePermiso("inventario.eliminar");
+
+  // El filtro vive en la URL (?filtro=stock-bajo): así se puede llegar directo
+  // desde las tarjetas del inicio y el botón "atrás" lo respeta.
+  const [params, setParams] = useSearchParams();
+  const filtroParam = params.get("filtro");
+  const filtro: FiltroInventario = FILTROS.some((f) => f.clave === filtroParam)
+    ? (filtroParam as FiltroInventario)
+    : "todos";
+  function elegirFiltro(f: FiltroInventario) {
+    setParams(f === "todos" ? {} : { filtro: f }, { replace: true });
+  }
 
   const [items, setItems] = useState<InventarioItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +51,38 @@ export default function InventarioPage() {
   const [itemEliminar, setItemEliminar] = useState<InventarioItem | null>(null);
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
+
+  // Los más vendidos según las ventas históricas (ver Ventas históricas).
+  const [masVendidos, setMasVendidos] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    api
+      .get<MasVendidos>("/ventas-historicas/mas-vendidos?alcance=todas&limite=200")
+      .then((d) =>
+        setMasVendidos(
+          new Map(
+            d.productos
+              .filter((p) => p.itemId && p.rangoCantidad <= TOP_MAS_VENDIDOS)
+              .map((p) => [p.itemId as string, p.rangoCantidad]),
+          ),
+        ),
+      )
+      .catch(() => undefined); // sin permiso de informes o sin datos: simplemente no hay insignias
+  }, []);
+
+  const [descargando, setDescargando] = useState(false);
+
+  async function descargarExcel() {
+    setDescargando(true);
+    setError(null);
+    try {
+      const blob = await api.getBlob("/inventario/exportar.xlsx");
+      descargarBlob(blob, `inventario-${new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" })}.xlsx`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo descargar el inventario.");
+    } finally {
+      setDescargando(false);
+    }
+  }
 
   async function cargar() {
     try {
@@ -37,6 +96,39 @@ export default function InventarioPage() {
   useEffect(() => {
     cargar();
   }, []);
+
+  // /inventario?abrir=<id>: abre directo el detalle de ese producto (lo usa la búsqueda).
+  // /inventario?editar=<id>: abre directo el formulario para corregirlo (o el detalle si no se puede editar).
+  const abrirId = params.get("abrir");
+  const editarId = params.get("editar");
+  useEffect(() => {
+    const id = editarId ?? abrirId;
+    if (!id || !items) return;
+    const encontrado = items.find((i) => i.id === id);
+    if (encontrado) {
+      if (editarId && puedeEditar) setItemEditar(encontrado);
+      else setItemDetalle(encontrado);
+    }
+    const resto = new URLSearchParams(params);
+    resto.delete("abrir");
+    resto.delete("editar");
+    setParams(resto, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirId, editarId, items]);
+
+  const conteos = useMemo(
+    () =>
+      Object.fromEntries(
+        FILTROS.map((f) => [f.clave, items?.filter((i) => coincideFiltro(i, f.clave)).length ?? 0]),
+      ) as Record<FiltroInventario, number>,
+    [items],
+  );
+
+  // En "stock bajo" y "sin stock" lo que más urge va primero: el de menos stock.
+  const visibles = useMemo(() => {
+    const lista = items?.filter((i) => coincideFiltro(i, filtro)) ?? null;
+    return lista && filtro === "stock-bajo" ? [...lista].sort((a, b) => a.stock - b.stock) : lista;
+  }, [items, filtro]);
 
   async function confirmarEliminar() {
     if (!itemEliminar) return;
@@ -57,7 +149,7 @@ export default function InventarioPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-abyss-900">
             Inventario
@@ -66,8 +158,16 @@ export default function InventarioPage() {
             Animales vivos y mercancía general, con precio de detalle y mayoreo.
           </p>
         </div>
-        {puedeCrear && (
-          <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={descargarExcel}
+            disabled={descargando}
+            className="flex items-center gap-2 rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100 disabled:opacity-60"
+          >
+            {descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Descargar Excel
+          </button>
+          {puedeCrear && (
             <button
               onClick={() => setImportarAbierto(true)}
               className="flex items-center gap-2 rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100"
@@ -75,6 +175,8 @@ export default function InventarioPage() {
               <FileSpreadsheet className="h-4 w-4" />
               Importar desde Excel
             </button>
+          )}
+          {puedeCrear && (
             <button
               onClick={() => setModalAbierto(true)}
               className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20"
@@ -82,8 +184,8 @@ export default function InventarioPage() {
               <Plus className="h-4 w-4" />
               Agregar
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {error && (
@@ -91,6 +193,32 @@ export default function InventarioPage() {
           {error}
         </p>
       )}
+
+      <div className="flex flex-wrap gap-2">
+        {FILTROS.map((f) => (
+          <button
+            key={f.clave}
+            onClick={() => elegirFiltro(f.clave)}
+            aria-pressed={filtro === f.clave}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+              filtro === f.clave
+                ? "bg-ocean-700 text-white"
+                : "bg-white text-abyss-900/60 ring-1 ring-abyss-900/10 hover:bg-mist-100"
+            }`}
+          >
+            {f.label}
+            {items && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${
+                  filtro === f.clave ? "bg-white/20" : "bg-mist-100 text-abyss-900/50"
+                }`}
+              >
+                {conteos[f.clave]}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
 
       <div className="overflow-hidden rounded-2xl border border-abyss-900/5 bg-white shadow-sm">
         <div className="overflow-x-auto">
@@ -107,7 +235,7 @@ export default function InventarioPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-abyss-900/5">
-            {items?.map((item) => (
+            {visibles?.map((item) => (
               <tr key={item.id} className="transition-colors hover:bg-mist-50/60">
                 <td className="flex items-center gap-2.5 px-5 py-3.5 font-medium text-abyss-900">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-mist-100 text-abyss-900/40">
@@ -129,6 +257,14 @@ export default function InventarioPage() {
                       </span>
                     )}
                   </span>
+                  {masVendidos.has(item.id) && (
+                    <span
+                      title={`Más vendido (puesto ${masVendidos.get(item.id)} por cantidad)`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-600"
+                    >
+                      <Award className="h-3 w-3" /> Más vendido #{masVendidos.get(item.id)}
+                    </span>
+                  )}
                   {item.destacado && (
                     <Star className="h-3.5 w-3.5 shrink-0 text-amber-400" fill="currentColor" />
                   )}
@@ -210,6 +346,23 @@ export default function InventarioPage() {
             <p className="text-sm text-abyss-900/45">
               Todavía no hay nada en el inventario.
             </p>
+          </div>
+        )}
+
+        {items && items.length > 0 && visibles?.length === 0 && (
+          <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
+            <Boxes className="h-8 w-8 text-abyss-900/20" />
+            <p className="text-sm text-abyss-900/45">
+              {filtro === "stock-bajo"
+                ? "Ningún producto tiene stock bajo. 🎉"
+                : "Ningún producto coincide con este filtro."}
+            </p>
+            <button
+              onClick={() => elegirFiltro("todos")}
+              className="text-sm font-semibold text-ocean-700 hover:underline"
+            >
+              Ver todo el inventario
+            </button>
           </div>
         )}
 

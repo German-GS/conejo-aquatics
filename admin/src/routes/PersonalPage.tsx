@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { KeyRound, KeySquare, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { KeyRound, KeySquare, Lock, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ROL_LABELS, type RolUsuario } from "@/lib/permisos";
 import { NuevoUsuarioModal } from "@/components/personal/NuevoUsuarioModal";
 import { EditarUsuarioModal } from "@/components/personal/EditarUsuarioModal";
+import { PerfilesPermisos } from "@/components/personal/PerfilesPermisos";
 import { PermisosPanel } from "@/components/personal/PermisosPanel";
 import { ResetearPasswordModal } from "@/components/personal/ResetearPasswordModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -15,6 +16,9 @@ type Usuario = {
   email: string;
   rol: RolUsuario;
   activo: boolean;
+  protegido: boolean;
+  // Ajustes de permisos solo de esta persona (sobre lo que da su perfil).
+  permisos?: { permiso: string; concedido: boolean }[];
 };
 
 const ROL_BADGE: Record<RolUsuario, string> = {
@@ -27,6 +31,7 @@ export default function PersonalPage() {
   const { session } = useAuth();
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [vista, setVista] = useState<"equipo" | "perfiles">("equipo");
   const [modalAbierto, setModalAbierto] = useState(false);
   const [usuarioPermisos, setUsuarioPermisos] = useState<Usuario | null>(null);
   const [usuarioEditar, setUsuarioEditar] = useState<Usuario | null>(null);
@@ -34,6 +39,10 @@ export default function PersonalPage() {
   const [usuarioEliminar, setUsuarioEliminar] = useState<Usuario | null>(null);
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
+
+  // Solo el administrador del sistema (cuenta protegida) puede resetear la
+  // contraseña de otros administradores.
+  const yoSoyAdminSistema = usuarios?.find((u) => u.id === session?.id)?.protegido ?? false;
 
   async function cargar() {
     try {
@@ -76,21 +85,46 @@ export default function PersonalPage() {
             Cuentas del equipo, su rol y qué pueden hacer en el sistema.
           </p>
         </div>
-        <button
-          onClick={() => setModalAbierto(true)}
-          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo usuario
-        </button>
+        {vista === "equipo" && (
+          <button
+            onClick={() => setModalAbierto(true)}
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo usuario
+          </button>
+        )}
       </div>
 
-      {error && (
+      <div className="flex gap-2">
+        {([
+          ["equipo", "Equipo"],
+          ["perfiles", "Perfiles y permisos"],
+        ] as const).map(([clave, label]) => (
+          <button
+            key={clave}
+            onClick={() => setVista(clave)}
+            aria-pressed={vista === clave}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+              vista === clave
+                ? "bg-ocean-700 text-white"
+                : "bg-white text-abyss-900/60 ring-1 ring-abyss-900/10 hover:bg-mist-100"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {vista === "perfiles" && <PerfilesPermisos />}
+
+      {vista === "equipo" && error && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
           {error}
         </p>
       )}
 
+      {vista === "equipo" && (
       <div className="overflow-hidden rounded-2xl border border-abyss-900/5 bg-white shadow-sm">
         <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
@@ -118,6 +152,15 @@ export default function PersonalPage() {
                         Vos
                       </span>
                     )}
+                    {usuario.protegido && (
+                      <span
+                        title="Cuenta del sistema: respaldo de acceso, nadie puede modificarla"
+                        className="flex items-center gap-1 rounded-full bg-ocean-700/10 px-2 py-0.5 text-[10px] font-semibold text-ocean-700"
+                      >
+                        <Lock className="h-3 w-3" />
+                        Sistema
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-3.5 text-abyss-900/60">{usuario.email}</td>
                   <td className="px-5 py-3.5">
@@ -142,29 +185,54 @@ export default function PersonalPage() {
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => setUsuarioPermisos(usuario)}
-                        title="Permisos"
-                        className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700"
+                        disabled={usuario.protegido}
+                        title={usuario.protegido ? "Cuenta del sistema, no se puede modificar" : "Permisos"}
+                        className="flex items-center gap-1.5 rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-abyss-900/40"
                       >
                         <KeySquare className="h-4 w-4" />
+                        {usuario.rol !== "administrador" && (
+                          <span className="text-xs font-semibold">
+                            Permisos
+                            {(usuario.permisos?.length ?? 0) > 0 && (
+                              <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-700">
+                                {usuario.permisos!.length} ajuste{usuario.permisos!.length === 1 ? "" : "s"}
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </button>
                       <button
                         onClick={() => setUsuarioEditar(usuario)}
-                        title="Editar"
-                        className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700"
+                        disabled={usuario.protegido}
+                        title={usuario.protegido ? "Cuenta del sistema, no se puede modificar" : "Editar"}
+                        className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-abyss-900/40"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => setUsuarioResetPassword(usuario)}
-                        title="Resetear contraseña"
-                        className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700"
+                        disabled={usuario.protegido || (usuario.rol === "administrador" && !yoSoyAdminSistema)}
+                        title={
+                          usuario.protegido
+                            ? "Cuenta del sistema, no se puede modificar"
+                            : usuario.rol === "administrador"
+                              ? "Un administrador cambia su propia contraseña desde su perfil (o la resetea el administrador del sistema)"
+                              : "Resetear contraseña"
+                        }
+                        className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-abyss-900/40"
                       >
                         <KeyRound className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => setUsuarioEliminar(usuario)}
-                        disabled={esUsuarioActual}
-                        title={esUsuarioActual ? "No podés eliminar tu propia cuenta" : "Eliminar"}
+                        disabled={esUsuarioActual || usuario.protegido}
+                        title={
+                          usuario.protegido
+                            ? "Cuenta del sistema, no se puede eliminar"
+                            : esUsuarioActual
+                              ? "No podés eliminar tu propia cuenta"
+                              : "Eliminar"
+                        }
                         className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-abyss-900/40"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -184,6 +252,7 @@ export default function PersonalPage() {
           </p>
         )}
       </div>
+      )}
 
       {modalAbierto && (
         <NuevoUsuarioModal
