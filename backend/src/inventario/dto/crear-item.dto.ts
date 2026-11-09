@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsOptional, IsPositive, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsPositive, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
 import { TipoItem } from '../../common/enums/tipo-item.enum.js';
 import { UnidadMedida } from '../../common/enums/unidad-medida.enum.js';
 
@@ -46,4 +46,17 @@ export class CrearItemDto {
   @IsOptional()
   @IsBoolean()
   destacado?: boolean;
+
+  // Promoción al por mayor: «lleve N, regalan M». Las dos juntas o ninguna (null las quita).
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  promoLleve?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  promoRegalo?: number | null;
 }

@@ -35,6 +35,15 @@ function verificarPrecios(detalle: number, mayoreo: number): void {
   }
 }
 
+// La promoción al por mayor va completa o no va: «lleve N, regalan M» (o ninguna de las dos).
+function promocionDe(lleve?: number | null, regalo?: number | null) {
+  if (!lleve && !regalo) return { promoLleve: null, promoRegalo: null };
+  if (!lleve || !regalo) {
+    throw new BadRequestException('La promoción necesita las dos cantidades: cuántas lleva y cuántas se regalan.');
+  }
+  return { promoLleve: lleve, promoRegalo: regalo };
+}
+
 @Injectable()
 export class InventarioService {
   constructor(
@@ -63,6 +72,7 @@ export class InventarioService {
       precioMayoreo: colones(item.precioMayoreo),
       costoUnitario: item.costoUnitario != null ? colones(item.costoUnitario) : null,
       destacado: item.destacado ? 'Sí' : 'No',
+      promocion: item.promoLleve && item.promoRegalo ? `Lleve ${item.promoLleve}, ${item.promoRegalo} gratis` : null,
       categoria: item.categoria?.nombre ?? null,
     };
   }
@@ -92,6 +102,8 @@ export class InventarioService {
         stock: true,
         imagenUrl: true,
         destacado: true,
+        promoLleve: true,
+        promoRegalo: true,
         categoria: { id: true, nombre: true, slug: true },
       },
       order: { nombre: 'ASC' },
@@ -149,6 +161,7 @@ export class InventarioService {
       stock: 0,
       categoria,
       destacado: dto.destacado ?? false,
+      ...promocionDe(dto.promoLleve, dto.promoRegalo),
       creadoPor: { id: creadoPorId } as InventarioItem['creadoPor'],
     });
     const guardado = await this.itemRepo.save(item);
@@ -208,6 +221,15 @@ export class InventarioService {
       item.costoUnitario = dto.costoUnitario.toString();
     }
     if (dto.destacado !== undefined) item.destacado = dto.destacado;
+    if (dto.promoLleve !== undefined || dto.promoRegalo !== undefined) {
+      Object.assign(
+        item,
+        promocionDe(
+          dto.promoLleve !== undefined ? dto.promoLleve : item.promoLleve,
+          dto.promoRegalo !== undefined ? dto.promoRegalo : item.promoRegalo,
+        ),
+      );
+    }
     if (dto.categoriaId !== undefined) {
       item.categoria = dto.categoriaId
         ? await this.buscarCategoria(dto.categoriaId)
@@ -225,6 +247,7 @@ export class InventarioService {
       precioMayoreo: 'Precio mayoreo',
       costoUnitario: 'Costo',
       destacado: 'Destacado',
+      promocion: 'Promoción al por mayor',
       categoria: 'Sección',
     });
     if (cambios.length > 0) {

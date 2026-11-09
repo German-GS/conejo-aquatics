@@ -30,6 +30,9 @@ export type InventarioItem = {
   stock: number;
   categoria: { id: string; nombre: string; slug: string } | null;
   destacado: boolean;
+  // Promoción al por mayor: por cada `promoLleve` unidades se regalan `promoRegalo`.
+  promoLleve: number | null;
+  promoRegalo: number | null;
   imagenUrl: string | null;
   creadoPor: { id: string } | null;
   creadoEn: string;

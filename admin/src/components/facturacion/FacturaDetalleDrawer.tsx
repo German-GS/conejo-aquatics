@@ -133,7 +133,7 @@ export function FacturaDetalleDrawer({
                         <td className="px-3.5 py-2.5">
                           <span className="font-medium text-abyss-900">{l.descripcion}</span>
                           <span className="block text-xs text-abyss-900/45">
-                            {formatColones(Number(l.precioUnitario))} c/u
+                            {l.esBonificacion ? "Bonificación (gratis)" : `${formatColones(Number(l.precioUnitario))} c/u`}
                             {Number(l.descuento) > 0 && <span className="text-amber-700"> · descuento −{formatColones(Number(l.descuento))}</span>}
                           </span>
                         </td>

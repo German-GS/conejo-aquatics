@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   ChevronDown,
+  Gift,
   Loader2,
   Minus,
   Plus,
@@ -53,6 +54,9 @@ type LineaForm = {
   costo: number;
   stock: number;
   descuento: Descuento;
+  // Promoción al por mayor del producto («lleve N, regalan M»), si la tiene.
+  promoLleve: number | null;
+  promoRegalo: number | null;
 };
 
 type PagoForm = {
@@ -256,6 +260,8 @@ export function NuevaFacturaModal({
           costo: Number(item.costoUnitario ?? 0),
           stock: item.stock,
           descuento: SIN_DESCUENTO,
+          promoLleve: item.promoLleve,
+          promoRegalo: item.promoRegalo,
         },
       ];
     });
@@ -281,6 +287,13 @@ export function NuevaFacturaModal({
       setBuscadorAbierto(false);
     }
   }
+
+  // Unidades que se regalan: solo en ventas al por mayor, por cada tramo completo de «lleve N».
+  // El servidor las vuelve a calcular; esto es para mostrarlas antes de facturar.
+  const bonificadas = (l: LineaForm) =>
+    tipoVenta === "mayoreo" && l.promoLleve && l.promoRegalo
+      ? Math.floor(l.cantidad / l.promoLleve) * l.promoRegalo
+      : 0;
 
   function actualizarLinea(itemId: string, cambios: Partial<LineaForm>) {
     setLineas((prev) => prev.map((l) => (l.itemId === itemId ? { ...l, ...cambios } : l)));
@@ -369,8 +382,12 @@ export function NuevaFacturaModal({
     if (lineas.some((l) => l.cantidad < 1 || !Number.isInteger(l.cantidad))) {
       return setError("Las cantidades tienen que ser números enteros de 1 en adelante.");
     }
-    const sinStock = lineas.find((l) => l.cantidad > l.stock);
-    if (sinStock) return setError(`«${sinStock.nombre}»: solo hay ${sinStock.stock} en stock.`);
+    const sinStock = lineas.find((l) => l.cantidad + bonificadas(l) > l.stock);
+    if (sinStock) {
+      return setError(
+        `«${sinStock.nombre}»: solo hay ${sinStock.stock} en stock (pedido: ${sinStock.cantidad + bonificadas(sinStock)}${bonificadas(sinStock) ? ", con la bonificación" : ""}).`,
+      );
+    }
     if (calculo.total <= 0) return setError("El total de la factura tiene que ser mayor a cero.");
     if (hayDescuento && motivo.trim().length < 3) return setError("Indicá el motivo del descuento.");
     if (excedeLimite) {
@@ -743,7 +760,8 @@ export function NuevaFacturaModal({
                   <tbody className="divide-y divide-abyss-900/5">
                     {lineas.map((l, i) => {
                       const f = calculo.filas[i];
-                      const sinStock = l.cantidad > l.stock;
+                      const bono = bonificadas(l);
+                      const sinStock = l.cantidad + bono > l.stock;
                       return (
                         <tr key={l.itemId} className="align-top">
                           <td className="px-3.5 py-2.5 font-medium text-abyss-900">
@@ -752,6 +770,18 @@ export function NuevaFacturaModal({
                               {l.codigo ? `${l.codigo} · ` : ""}stock: {l.stock}
                             </span>
                             {sinStock && <span className="block text-xs font-semibold text-red-600">Solo hay {l.stock} en stock</span>}
+                            {tipoVenta === "mayoreo" && l.promoLleve && l.promoRegalo ? (
+                              <span
+                                className={`mt-0.5 flex items-center gap-1 text-xs font-semibold ${
+                                  bono > 0 ? "text-seafoam-600" : "text-abyss-900/45"
+                                }`}
+                              >
+                                <Gift className="h-3 w-3" />
+                                {bono > 0
+                                  ? `+${bono} gratis (lleve ${l.promoLleve}, regalan ${l.promoRegalo})`
+                                  : `Promo: lleve ${l.promoLleve} y regalan ${l.promoRegalo}`}
+                              </span>
+                            ) : null}
                             {bajoCosto(i) && (
                               <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-amber-700">
                                 <AlertTriangle className="h-3 w-3" /> Por debajo del costo
@@ -988,7 +1018,7 @@ export function NuevaFacturaModal({
           <p className="hidden text-sm text-abyss-900/55 sm:block">
             {lineas.length > 0 && (
               <>
-                {lineas.reduce((s, l) => s + l.cantidad, 0)} unidades · Total{" "}
+                {lineas.reduce((s, l) => s + l.cantidad + bonificadas(l), 0)} unidades · Total{" "}
                 <strong className="text-abyss-900">{formatColones(calculo.total)}</strong>
               </>
             )}

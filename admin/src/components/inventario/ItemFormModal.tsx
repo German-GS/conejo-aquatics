@@ -13,6 +13,7 @@ import {
 } from "@/lib/inventario";
 import { aplanarArbol, type NodoCategoria } from "@/lib/categorias";
 import { Modal } from "@/components/Modal";
+import { Interruptor } from "@/components/Interruptor";
 
 const TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024;
 
@@ -38,6 +39,10 @@ export function ItemFormModal({
   const [precioMayoreo, setPrecioMayoreo] = useState(item?.precioMayoreo ?? "");
   const [costoUnitario, setCostoUnitario] = useState(item?.costoUnitario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
+  // Promoción al por mayor (opcional): «lleve N, regalan M».
+  const [conPromo, setConPromo] = useState(!!item?.promoLleve);
+  const [promoLleve, setPromoLleve] = useState(item?.promoLleve ? String(item.promoLleve) : "3");
+  const [promoRegalo, setPromoRegalo] = useState(item?.promoRegalo ? String(item.promoRegalo) : "1");
   const [opcionesCategoria, setOpcionesCategoria] = useState<
     ReturnType<typeof aplanarArbol> | null
   >(null);
@@ -125,6 +130,7 @@ export function ItemFormModal({
           precioMayoreo: Number(precioMayoreo),
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           categoriaId: categoriaId === "" ? undefined : categoriaId,
+          ...(conPromo && { promoLleve: Number(promoLleve), promoRegalo: Number(promoRegalo) }),
         };
         const nuevo = await api.post<InventarioItem>("/inventario", body);
         setCreado(nuevo);
@@ -140,6 +146,8 @@ export function ItemFormModal({
           precioMayoreo: Number(precioMayoreo),
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           categoriaId: categoriaId === "" ? null : categoriaId,
+          promoLleve: conPromo ? Number(promoLleve) : null,
+          promoRegalo: conPromo ? Number(promoRegalo) : null,
         };
         await api.patch(`/inventario/${item.id}`, body);
       }
@@ -315,6 +323,42 @@ export function ItemFormModal({
             placeholder="Opcional"
             className="w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20 disabled:opacity-60"
           />
+        </div>
+
+        <div className="rounded-xl border border-abyss-900/5 bg-mist-50/60 p-3.5">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium text-abyss-900/80">Promoción al por mayor</span>
+              <span className="block text-xs text-abyss-900/45">
+                Regala unidades cuando se vende al por mayor en cantidad. Opcional.
+              </span>
+            </span>
+            <Interruptor activo={conPromo} disabled={!!creado} onClick={() => setConPromo((v) => !v)} />
+          </label>
+          {conPromo && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-abyss-900/70">
+              Por cada
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                disabled={!!creado}
+                value={promoLleve}
+                onChange={(e) => setPromoLleve(e.target.value)}
+                className="w-20 rounded-lg border border-abyss-900/10 bg-white px-2 py-1.5 text-center"
+              />
+              que lleve, regalan
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                disabled={!!creado}
+                value={promoRegalo}
+                onChange={(e) => setPromoRegalo(e.target.value)}
+                className="w-20 rounded-lg border border-abyss-900/10 bg-white px-2 py-1.5 text-center"
+              />
+            </div>
+          )}
         </div>
 
         <div>

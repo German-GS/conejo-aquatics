@@ -38,6 +38,15 @@ const CLIENTE_SEGURO = {
 } as const;
 
 
+// Unidades que se regalan en una venta al por mayor: por cada tramo completo de «lleve N», M gratis.
+export function unidadesBonificadas(
+  item: { promoLleve: number | null; promoRegalo: number | null },
+  cantidad: number,
+): number {
+  if (!item.promoLleve || !item.promoRegalo) return 0;
+  return Math.floor(cantidad / item.promoLleve) * item.promoRegalo;
+}
+
 @Injectable()
 export class FacturasService {
   constructor(
@@ -196,9 +205,12 @@ export class FacturasService {
       for (const l of dto.lineas) {
         const item = await itemRepo.findOneBy({ id: l.itemId });
         if (!item) throw new NotFoundException('Uno de los productos ya no existe.');
-        if (item.stock < l.cantidad) {
+        // Promoción al por mayor: por cada «lleve N» se regalan M. Solo en ventas al por mayor.
+        const bonificadas = dto.tipoVenta === TipoVenta.MAYOREO ? unidadesBonificadas(item, l.cantidad) : 0;
+        const salen = l.cantidad + bonificadas; // lo que realmente sale del inventario
+        if (item.stock < salen) {
           throw new BadRequestException(
-            `Stock insuficiente de "${item.nombre}" (disponible: ${item.stock}, pedido: ${l.cantidad}).`,
+            `Stock insuficiente de "${item.nombre}" (disponible: ${item.stock}, pedido: ${l.cantidad}${bonificadas ? ` + ${bonificadas} de bonificación` : ''}).`,
           );
         }
 
@@ -220,6 +232,7 @@ export class FacturasService {
         paraRevisarCosto.push({ item, cantidad: l.cantidad, neto: subtotal });
 
         const creadoPor = { id: creadoPorId } as MovimientoInventario['creadoPor'];
+        let costoBonificacion = 0;
 
         if (item.tipo === TipoItem.ANIMAL_VIVO) {
           // Los animales salen de sus lotes (más antiguo primero) y solo
@@ -230,13 +243,14 @@ export class FacturasService {
             order: { fechaIngreso: 'ASC' },
           });
           const disponibles = lotes.reduce((sum, lote) => sum + lote.cantidadDisponible, 0);
-          if (disponibles < l.cantidad) {
+          if (disponibles < salen) {
             throw new BadRequestException(
-              `Solo hay ${disponibles} ejemplares de "${item.nombre}" disponibles para vender (fuera de cuarentena); pedido: ${l.cantidad}.`,
+              `Solo hay ${disponibles} ejemplares de "${item.nombre}" disponibles para vender (fuera de cuarentena); pedido: ${salen}${bonificadas ? ` (incluye ${bonificadas} de bonificación)` : ''}.`,
             );
           }
 
-          let pendiente = l.cantidad;
+          let pendiente = salen;
+          let yaCobradas = 0; // las primeras `l.cantidad` unidades son las vendidas; el resto, regalo
           for (const lote of lotes) {
             if (pendiente === 0) break;
             const tomar = Math.min(pendiente, lote.cantidadDisponible);
@@ -246,6 +260,9 @@ export class FacturasService {
             pendiente -= tomar;
 
             const costo = lote.valorUnitario != null ? Number(lote.valorUnitario) : 0;
+            const cobradas = Math.min(tomar, Math.max(0, l.cantidad - yaCobradas));
+            costoBonificacion += (tomar - cobradas) * costo;
+            yaCobradas += cobradas;
             sumarCosto(
               this.contabilidadService.cuentaInventarioPara(item.tipo, lote.origen),
               tomar * costo,
@@ -264,21 +281,22 @@ export class FacturasService {
         } else {
           sumarCosto(
             this.contabilidadService.cuentaInventarioPara(item.tipo, null),
-            l.cantidad * Number(item.costoUnitario ?? 0),
+            salen * Number(item.costoUnitario ?? 0),
           );
+          costoBonificacion = bonificadas * Number(item.costoUnitario ?? 0);
           salidas.push(
             movimientoRepo.create({
               item,
               lote: null,
               tipo: TipoMovimiento.VENTA_FACTURA,
-              cantidad: -l.cantidad,
+              cantidad: -salen,
               costoUnitario: item.costoUnitario,
               creadoPor,
             }),
           );
         }
 
-        item.stock -= l.cantidad;
+        item.stock -= salen;
         await itemRepo.save(item);
 
         lineas.push(
@@ -291,6 +309,20 @@ export class FacturasService {
             subtotal: subtotal.toString(),
           }),
         );
+        if (bonificadas > 0) {
+          lineas.push(
+            lineaRepo.create({
+              item,
+              descripcion: `${item.nombre} (bonificación: lleve ${item.promoLleve}, ${item.promoRegalo} gratis)`,
+              cantidad: bonificadas,
+              precioUnitario: '0',
+              descuento: '0',
+              subtotal: '0',
+              esBonificacion: true,
+              costoBonificacion: redondear(costoBonificacion).toString(),
+            }),
+          );
+        }
       }
 
       // ---- Descuento total, política y motivo ----

@@ -5,14 +5,17 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Readable } from 'node:stream';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { extname } from 'node:path';
@@ -20,6 +23,7 @@ import type { Express, Response } from 'express';
 import { InventarioService } from './inventario.service.js';
 import { ImportacionInventarioService } from './importacion-inventario.service.js';
 import { ExportacionInventarioService } from './exportacion-inventario.service.js';
+import { CatalogoPdfService } from './catalogo-pdf.service.js';
 import { StorageService } from '../common/storage/storage.service.js';
 import { CrearItemDto } from './dto/crear-item.dto.js';
 import { ActualizarItemDto } from './dto/actualizar-item.dto.js';
@@ -42,6 +46,7 @@ export class InventarioController {
     private readonly inventarioService: InventarioService,
     private readonly importacionService: ImportacionInventarioService,
     private readonly exportacionService: ExportacionInventarioService,
+    private readonly catalogoPdf: CatalogoPdfService,
     private readonly storage: StorageService,
   ) {}
 
@@ -70,6 +75,26 @@ export class InventarioController {
       'Content-Disposition': `attachment; filename="${nombre}"`,
     });
     return new StreamableFile(buffer);
+  }
+
+  // Catálogo en PDF para mandar a clientes (foto, código y precio al detalle).
+  // ?categoriaId= limita a una sección; ?existencias=todos incluye también lo agotado.
+  @Get('catalogo.pdf')
+  @RequirePermissions(Permiso.INVENTARIO_VER)
+  async catalogoEnPdf(
+    @Query('categoriaId', new ParseUUIDPipe({ optional: true })) categoriaId: string | undefined,
+    @Query('existencias') existencias: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { documento, nombre } = await this.catalogoPdf.generar({
+      categoriaId,
+      soloConExistencias: existencias !== 'todos',
+    });
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${nombre}"`,
+    });
+    return new StreamableFile(documento as unknown as Readable);
   }
 
   // Para el dashboard — agregado entre todos los ítems, no por uno solo.

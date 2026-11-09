@@ -5,6 +5,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InventarioItem } from '../inventario/inventario-item.entity.js';
 import { CategoriasService } from '../catalogo/categorias.service.js';
 import { SitioService } from '../sitio/sitio.service.js';
+import { DISPONIBLE_SQL } from '../inventario/disponibilidad.sql.js';
 
 // Selección de campos "seguros" para exponer sin autenticación: nada de
 // costoUnitario, creadoPor, ni nada interno del negocio.
@@ -65,10 +66,7 @@ export class PublicoService {
     const filas = (await this.dataSource.query(`
       SELECT i.id, i.nombre, i.descripcion, i.precio_detalle AS precio, i.imagen_url AS imagen,
              c.nombre AS categoria,
-             CASE WHEN i.tipo = 'animal_vivo'
-                  THEN COALESCE((SELECT SUM(l.cantidad_disponible) FROM lotes l
-                                  WHERE l.item_id = i.id AND l.estado = 'disponible'), 0)
-                  ELSE i.stock END AS disponible
+             ${DISPONIBLE_SQL} AS disponible
       FROM inventario_items i LEFT JOIN categorias c ON c.id = i.categoria_id
       ORDER BY i.nombre
     `)) as {

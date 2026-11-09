@@ -239,7 +239,7 @@ export class InformesService {
         JOIN factura_lineas fl ON fl.id = ncl.factura_linea_id
         WHERE f."estadoCobro" <> 'anulada' AND n.fecha BETWEEN $1 AND $2`;
 
-    const [histFila, porTipoFilas, unidadesFilas, condicionFilas, cobroFila, serieFilas, productosFilas, clientesFilas, facturasFilas, mayorFila, ncFilas, ncCostoFilas, descuentoFila] =
+    const [histFila, porTipoFilas, unidadesFilas, condicionFilas, cobroFila, serieFilas, productosFilas, clientesFilas, facturasFilas, mayorFila, ncFilas, ncCostoFilas, descuentoFila, bonificacionFila] =
       await Promise.all([
         // Ventas históricas del período: no tienen costo ni asiento en el mayor.
         q<{ tipo: string; facturas: number; ventas: string }>(
@@ -308,6 +308,13 @@ export class InformesService {
            FROM facturas f
            LEFT JOIN LATERAL (SELECT SUM(descuento) AS lineas FROM factura_lineas WHERE factura_id = f.id) d ON true
            WHERE ${FILTRO}`,
+        ),
+        // Unidades regaladas por promociones al por mayor y lo que costaron (ya están dentro del costo de ventas).
+        q<{ unidades: number; costo: string }>(
+          `SELECT COALESCE(SUM(fl.cantidad - fl.cantidad_devuelta), 0)::int AS unidades,
+                  COALESCE(SUM(fl.costo_bonificacion * (fl.cantidad - fl.cantidad_devuelta) / NULLIF(fl.cantidad, 0)), 0) AS costo
+           FROM factura_lineas fl JOIN facturas f ON f.id = fl.factura_id
+           WHERE ${FILTRO} AND fl.es_bonificacion`,
         ),
       ]);
 
@@ -433,6 +440,7 @@ export class InformesService {
         historicas: { facturas: histFacturas, ventas: histVentas },
         descuentos: { monto: redondear(Number(descuentoFila[0].monto)), facturas: descuentoFila[0].facturas },
         devoluciones: redondear(devolucionTipo.detalle + devolucionTipo.mayoreo),
+        bonificaciones: { unidades: bonificacionFila[0].unidades, costo: redondear(Number(bonificacionFila[0].costo)) },
         cobrado: redondear(Number(cobro.cobrado)),
         porCobrar: redondear(Number(cobro.total) - Number(cobro.cobrado)),
       },

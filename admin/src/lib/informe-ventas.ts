@@ -30,6 +30,8 @@ export type InformeVentas = {
     descuentos: { monto: number; facturas: number };
     // Notas de crédito emitidas en el período (ya restadas de las ventas).
     devoluciones: number;
+    // Unidades regaladas por promociones al por mayor y su costo (ya incluido en el costo de ventas).
+    bonificaciones: { unidades: number; costo: number };
   };
   porTipo: Record<TipoVenta, ResumenTipo>;
   porCondicion: { condicion: CondicionPago; facturas: number; ventas: number }[];

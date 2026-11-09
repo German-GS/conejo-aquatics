@@ -41,6 +41,9 @@ export type FacturaLinea = {
   descuento: string;
   cantidadDevuelta: number;
   esAjuste?: boolean;
+  // Unidades regaladas por la promoción al por mayor (van a ₡0).
+  esBonificacion?: boolean;
+  costoBonificacion?: string;
   subtotal: string;
 };
 

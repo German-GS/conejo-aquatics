@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Award, Boxes, Download, Eye, FileSpreadsheet, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Award, BookOpen, Boxes, Download, Eye, FileSpreadsheet, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones } from "@/lib/format";
@@ -15,6 +15,7 @@ import {
 import { ItemFormModal } from "@/components/inventario/ItemFormModal";
 import { DetalleItemDrawer } from "@/components/inventario/DetalleItemDrawer";
 import { ImportarExcelModal } from "@/components/inventario/ImportarExcelModal";
+import { CatalogoPdfModal } from "@/components/inventario/CatalogoPdfModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { TOP_MAS_VENDIDOS, type MasVendidos } from "@/lib/ventas-historicas";
 
@@ -70,6 +71,7 @@ export default function InventarioPage() {
   }, []);
 
   const [descargando, setDescargando] = useState(false);
+  const [catalogoAbierto, setCatalogoAbierto] = useState(false);
 
   async function descargarExcel() {
     setDescargando(true);
@@ -167,6 +169,13 @@ export default function InventarioPage() {
             {descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             Descargar Excel
           </button>
+          <button
+            onClick={() => setCatalogoAbierto(true)}
+            className="flex items-center gap-2 rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100"
+          >
+            <BookOpen className="h-4 w-4" />
+            Catálogo PDF
+          </button>
           {puedeCrear && (
             <button
               onClick={() => setImportarAbierto(true)}
@@ -251,6 +260,14 @@ export default function InventarioPage() {
                   </span>
                   <span>
                     {item.nombre}
+                    {item.promoLleve && item.promoRegalo ? (
+                      <span
+                        title="Promoción al por mayor: por cada tanda que lleve, regalan unidades"
+                        className="ml-1.5 rounded-full bg-seafoam-50 px-2 py-0.5 text-[10px] font-semibold text-seafoam-600"
+                      >
+                        Mayoreo {item.promoLleve}+{item.promoRegalo}
+                      </span>
+                    ) : null}
                     {item.codigo && (
                       <span className="block text-xs font-normal text-abyss-900/40">
                         {item.codigo}
@@ -383,6 +400,8 @@ export default function InventarioPage() {
           }}
         />
       )}
+
+      {catalogoAbierto && <CatalogoPdfModal onClose={() => setCatalogoAbierto(false)} />}
 
       {importarAbierto && (
         <ImportarExcelModal

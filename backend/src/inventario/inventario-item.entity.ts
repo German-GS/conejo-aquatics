@@ -80,6 +80,15 @@ export class InventarioItem {
   @Column({ type: 'boolean', default: false })
   destacado: boolean;
 
+  // Bonificación en ventas AL POR MAYOR: por cada `promoLleve` unidades que lleva el
+  // cliente se le regalan `promoRegalo` (ej. lleve 3, 1 gratis). Ambas vacías = el
+  // producto no tiene promoción. Es opcional por producto.
+  @Column({ type: 'int', name: 'promo_lleve', nullable: true })
+  promoLleve: number | null;
+
+  @Column({ type: 'int', name: 'promo_regalo', nullable: true })
+  promoRegalo: number | null;
+
   // Ruta pública de la foto (ej. /uploads/inventario/xxxx.jpg), servida
   // como archivo estático — ver ServeStaticModule en app.module.ts.
   @Column({ type: 'varchar', name: 'imagen_url', nullable: true })

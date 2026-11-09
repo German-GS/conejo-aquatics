@@ -42,6 +42,14 @@ export class FacturaLinea {
   @Column({ type: 'boolean', name: 'es_ajuste', default: false })
   esAjuste: boolean;
 
+  // Unidades regaladas por la promoción al por mayor del producto: van a ₡0, salen del
+  // inventario y su costo queda en Costo de ventas (`costoBonificacion`, para informes).
+  @Column({ type: 'boolean', name: 'es_bonificacion', default: false })
+  esBonificacion: boolean;
+
+  @Column('numeric', { name: 'costo_bonificacion', precision: 12, scale: 2, default: 0 })
+  costoBonificacion: string;
+
   // Descuento (₡) sobre esta línea: subtotal = cantidad × precio − descuento.
   @Column('numeric', { precision: 12, scale: 2, default: 0 })
   descuento: string;

@@ -118,7 +118,7 @@ export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
         width: col.cant.width,
         align: 'right',
       })
-      .text(colones(linea.precioUnitario), col.precio.x, y + PAD_V - 2, {
+      .text(linea.esBonificacion ? 'Gratis' : colones(linea.precioUnitario), col.precio.x, y + PAD_V - 2, {
         width: col.precio.width,
         align: 'right',
       })

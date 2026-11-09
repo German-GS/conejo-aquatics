@@ -267,6 +267,13 @@ export function InformeVentas() {
                 ? `Coincide con la cuenta Ventas (4000) del libro mayor: ${formatColones(datos.cuadre.ventasMayor)}.`
                 : `No coincide con el libro mayor (Ventas 4000: ${formatColones(datos.cuadre.ventasMayor)}).`}
             </p>
+            {datos.resumen.bonificaciones.unidades > 0 && (
+              <p className="mt-1 text-xs text-abyss-900/55">
+                Bonificaciones (promociones al por mayor): <strong>{datos.resumen.bonificaciones.unidades}</strong> unidades
+                regaladas, con un costo de <strong>{formatColones(datos.resumen.bonificaciones.costo)}</strong> (ya incluido en el
+                costo de ventas).
+              </p>
+            )}
             {(datos.resumen.descuentos.monto > 0 || datos.resumen.devoluciones > 0) && (
               <p className="mt-1 text-xs text-abyss-900/55">
                 {datos.resumen.descuentos.monto > 0 && (
