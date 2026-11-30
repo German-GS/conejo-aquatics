@@ -53,6 +53,12 @@ export const CATALOGO_CUENTAS_BASE: {
     naturaleza: NaturalezaCuenta.DEUDORA,
   },
   {
+    codigo: '2110',
+    nombre: 'Cuentas por pagar a acuarios en consignación',
+    tipo: TipoCuenta.PASIVO,
+    naturaleza: NaturalezaCuenta.ACREEDORA,
+  },
+  {
     codigo: '2100',
     nombre: 'Cuentas por pagar proveedores',
     tipo: TipoCuenta.PASIVO,

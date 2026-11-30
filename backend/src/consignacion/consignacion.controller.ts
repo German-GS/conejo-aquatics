@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ConsignacionService } from './consignacion.service.js';
 import { RegistrarVentaConsignacionDto } from './dto/registrar-venta-consignacion.dto.js';
+import { MontoAcuarioDto } from './dto/monto-acuario.dto.js';
+import { ConteoAcuarioDto } from './dto/conteo-acuario.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
@@ -35,5 +37,37 @@ export class ConsignacionController {
   @RequirePermissions(Permiso.INVENTARIO_EDITAR)
   anular(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.consignacion.anularVenta(id, usuario.id);
+  }
+
+  // El acuario nos paga lo que nos debe por sus ventas directas.
+  @Post('ubicaciones/:id/cobro')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  cobro(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MontoAcuarioDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.consignacion.registrarCobro(id, dto.monto, usuario.id);
+  }
+
+  // Le pagamos al acuario su ganancia de las ventas web.
+  @Post('ubicaciones/:id/pago')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  pago(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MontoAcuarioDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.consignacion.registrarPago(id, dto.monto, usuario.id);
+  }
+
+  @Get('ubicaciones/:id/conteo')
+  @RequirePermissions(Permiso.INVENTARIO_VER)
+  conteo(@Param('id', ParseUUIDPipe) id: string) {
+    return this.consignacion.conteo(id);
+  }
+
+  @Post('ubicaciones/:id/conteo')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  aplicarConteo(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConteoAcuarioDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.consignacion.aplicarConteo(id, dto.lineas, usuario.id);
+  }
+
+  @Post('ubicaciones/:id/compensar')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  compensar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.consignacion.compensar(id, usuario.id);
   }
 }

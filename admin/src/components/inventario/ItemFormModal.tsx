@@ -38,6 +38,7 @@ export function ItemFormModal({
   const [precioDetalle, setPrecioDetalle] = useState(item?.precioDetalle ?? "");
   const [precioMayoreo, setPrecioMayoreo] = useState(item?.precioMayoreo ?? "");
   const [costoUnitario, setCostoUnitario] = useState(item?.costoUnitario ?? "");
+  const [precioAcuario, setPrecioAcuario] = useState(item?.precioAcuario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
   // Promoción al por mayor (opcional): «lleve N, regalan M».
   const [conPromo, setConPromo] = useState(!!item?.promoLleve);
@@ -129,6 +130,7 @@ export function ItemFormModal({
           precioDetalle: Number(precioDetalle),
           precioMayoreo: Number(precioMayoreo),
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
+          precioAcuario: precioAcuario === "" ? undefined : Number(precioAcuario),
           categoriaId: categoriaId === "" ? undefined : categoriaId,
           ...(conPromo && { promoLleve: Number(promoLleve), promoRegalo: Number(promoRegalo) }),
         };
@@ -145,6 +147,7 @@ export function ItemFormModal({
           precioDetalle: Number(precioDetalle),
           precioMayoreo: Number(precioMayoreo),
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
+          precioAcuario: precioAcuario === "" ? null : Number(precioAcuario),
           categoriaId: categoriaId === "" ? null : categoriaId,
           promoLleve: conPromo ? Number(promoLleve) : null,
           promoRegalo: conPromo ? Number(promoRegalo) : null,
@@ -322,6 +325,21 @@ export function ItemFormModal({
             onChange={(e) => setCostoUnitario(e.target.value)}
             placeholder="Opcional"
             className="w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20 disabled:opacity-60"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
+            Precio para el acuario (₡) <span className="font-normal text-abyss-900/45">(solo si se consigna)</span>
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="1"
+            value={precioAcuario}
+            onChange={(e) => setPrecioAcuario(e.target.value)}
+            placeholder="Lo que nos paga el acuario por unidad"
+            className="w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20"
           />
         </div>
 

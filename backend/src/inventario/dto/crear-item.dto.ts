@@ -37,6 +37,11 @@ export class CrearItemDto {
   @Min(0)
   costoUnitario?: number;
 
+  // Solo para mercancía que se consigna en un acuario: lo que nos paga el acuario por unidad.
+  @IsOptional()
+  @Min(0)
+  precioAcuario?: number | null;
+
   // Dónde va a aparecer en el navbar del sitio (sección/subsección). Se
   // puede dejar sin clasificar y asignarla después.
   @IsOptional()

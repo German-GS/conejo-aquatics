@@ -126,6 +126,33 @@ export class NotasCreditoService {
         await manager.getRepository(FacturaLinea).save(linea);
       }
 
+      // Venta web desde un acuario en consignación: lo devuelto deja de ser ganancia suya,
+      // así que le debemos menos (la mercancía vuelve al stock de ese acuario).
+      if (factura.margenAcuario && Number(factura.margenAcuario) > 0) {
+        let reversa = 0;
+        for (const { linea, cantidad } of aReponer) {
+          if (linea.item?.precioAcuario != null) {
+            reversa += redondear(Number(linea.item.precioAcuario) * cantidad);
+          }
+        }
+        reversa = Math.min(redondear(reversa), Number(factura.margenAcuario));
+        if (reversa > 0) {
+          await this.contabilidad.registrarAsiento(
+            {
+              descripcion: `Devolución de ganancia del acuario — nota de crédito ${numeroFactura(nota.numeroConsecutivo)}`,
+              origenTipo: 'nota_credito_margen_acuario',
+              origenId: nota.id,
+              lineas: [
+                { codigoCuenta: '2110', debe: reversa },
+                { codigoCuenta: '5500', haber: reversa },
+              ],
+            },
+            manager,
+          );
+          factura.margenAcuario = redondear(Number(factura.margenAcuario) - reversa).toString();
+        }
+      }
+
       factura.devuelto = redondear(Number(factura.devuelto) + total).toString();
       await manager.getRepository(Factura).save(factura);
 

@@ -13,8 +13,6 @@ export type Ubicacion = {
   nombre: string;
   tipo: TipoUbicacion;
   direccion: string | null;
-  // Solo acuarios: comisión sobre sus ventas de consignación (null = sin definir).
-  porcentajeComision: string | null;
   esPrincipal: boolean;
   activa: boolean;
 };

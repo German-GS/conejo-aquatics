@@ -22,11 +22,9 @@ export function UbicacionesModal({
   const [nombre, setNombre] = useState("");
   const [tipo, setTipo] = useState<TipoUbicacion>("consignataria");
   const [direccion, setDireccion] = useState("");
-  const [porcentaje, setPorcentaje] = useState("");
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState("");
   const [editDireccion, setEditDireccion] = useState("");
-  const [editPorcentaje, setEditPorcentaje] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -53,14 +51,12 @@ export function UbicacionesModal({
           nombre,
           tipo,
           direccion: direccion || undefined,
-          ...(tipo === "consignataria" && porcentaje !== "" && { porcentajeComision: Number(porcentaje) }),
         }),
       "No se pudo crear la ubicación.",
     );
     if (ok) {
       setNombre("");
       setDireccion("");
-      setPorcentaje("");
       setNuevo(false);
     }
   }
@@ -71,7 +67,6 @@ export function UbicacionesModal({
         api.patch(`/inventario/ubicaciones/${u.id}`, {
           nombre: editNombre,
           direccion: editDireccion,
-          ...(u.tipo === "consignataria" && editPorcentaje !== "" && { porcentajeComision: Number(editPorcentaje) }),
         }),
       "No se pudo guardar la ubicación.",
     );
@@ -107,19 +102,6 @@ export function UbicacionesModal({
                     className={inputClase}
                     aria-label="Dirección"
                   />
-                  {u.tipo === "consignataria" && (
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="0.01"
-                      value={editPorcentaje}
-                      onChange={(e) => setEditPorcentaje(e.target.value)}
-                      placeholder="Comisión del acuario (%)"
-                      className={inputClase}
-                      aria-label="Comisión (%)"
-                    />
-                  )}
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -147,7 +129,6 @@ export function UbicacionesModal({
                       setEditandoId(u.id);
                       setEditNombre(u.nombre);
                       setEditDireccion(u.direccion ?? "");
-                      setEditPorcentaje(u.porcentajeComision ?? "");
                     }}
                     className="min-w-0 text-left disabled:cursor-default"
                   >
@@ -162,7 +143,6 @@ export function UbicacionesModal({
                     <p className="truncate text-xs text-abyss-900/55">
                       {TIPO_UBICACION_LABELS[u.tipo]}
                       {u.direccion ? ` · ${u.direccion}` : ""}
-                      {u.tipo === "consignataria" && u.porcentajeComision != null ? ` · comisión ${Number(u.porcentajeComision)} %` : ""}
                     </p>
                   </button>
                   {!u.esPrincipal && puedeEditar && (
@@ -206,19 +186,6 @@ export function UbicacionesModal({
               className={inputClase}
               aria-label="Dirección"
             />
-            {tipo === "consignataria" && (
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                value={porcentaje}
-                onChange={(e) => setPorcentaje(e.target.value)}
-                placeholder="Comisión del acuario (%)"
-                className={inputClase}
-                aria-label="Comisión (%)"
-              />
-            )}
             <div className="flex gap-2">
               <button type="button" onClick={() => setNuevo(false)} className="flex-1 rounded-xl border border-abyss-900/10 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-white">
                 Cancelar

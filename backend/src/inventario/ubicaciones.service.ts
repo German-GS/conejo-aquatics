@@ -95,7 +95,6 @@ export class UbicacionesService implements OnApplicationBootstrap {
         nombre: dto.nombre.trim(),
         tipo: dto.tipo,
         direccion: dto.direccion?.trim() || null,
-        porcentajeComision: dto.tipo === TipoUbicacion.CONSIGNATARIA && dto.porcentajeComision != null ? dto.porcentajeComision.toString() : null,
         esPrincipal: false,
         activa: true,
       }),
@@ -119,12 +118,6 @@ export class UbicacionesService implements OnApplicationBootstrap {
       ubicacion.nombre = dto.nombre.trim();
     }
     if (dto.direccion !== undefined) ubicacion.direccion = dto.direccion?.trim() || null;
-    if (dto.porcentajeComision !== undefined) {
-      if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
-        throw new BadRequestException('La comisión solo aplica a los acuarios en consignación.');
-      }
-      ubicacion.porcentajeComision = dto.porcentajeComision.toString();
-    }
     if (dto.activa !== undefined) {
       if (!dto.activa && ubicacion.esPrincipal) {
         throw new BadRequestException('La ubicación principal no se puede desactivar.');

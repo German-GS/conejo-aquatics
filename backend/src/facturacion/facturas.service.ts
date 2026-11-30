@@ -19,6 +19,7 @@ import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
 import { EstadoCobroFactura } from '../common/enums/estado-cobro-factura.enum.js';
 import { PoliticaFacturacionService } from './politica-facturacion.service.js';
 import { UbicacionesService } from '../inventario/ubicaciones.service.js';
+import { TipoUbicacion } from '../common/enums/tipo-ubicacion.enum.js';
 import { Permiso } from '../common/enums/permiso.enum.js';
 import { TipoCliente } from '../common/enums/tipo-cliente.enum.js';
 import { MetodoPago } from '../common/enums/metodo-pago.enum.js';
@@ -199,6 +200,8 @@ export class FacturasService {
       // enlazarlas a ella (facturaId).
       const salidas: MovimientoInventario[] = [];
       const costosPorCuenta = new Map<string, number>();
+      // Lo que nos debemos al acuario cuando la venta sale de un acuario en consignación.
+      let margenAcuario = 0;
       const paraRevisarCosto: { item: InventarioItem; cantidad: number; neto: number }[] = [];
       let brutoLista = 0; // lo que sumaría todo a precio de lista
       let descuentoLineas = 0;
@@ -309,6 +312,14 @@ export class FacturasService {
           );
         }
 
+        if (ubicacion.tipo === TipoUbicacion.CONSIGNATARIA) {
+          if (item.precioAcuario == null) {
+            throw new BadRequestException(
+              `«${item.nombre}» no tiene precio para el acuario: cargalo en el producto antes de venderlo desde ${ubicacion.nombre}.`,
+            );
+          }
+          margenAcuario += redondear(Number(item.precioAcuario) * salen);
+        }
         await this.ubicaciones.aplicar(manager, item.id, ubicacion.id, -salen, {
           nombreItem: item.nombre,
           nombreUbicacion: ubicacion.nombre,
@@ -418,11 +429,28 @@ export class FacturasService {
         nota: dto.nota?.trim() || null,
         nombreCliente: dto.nombreCliente?.trim() || null,
         ubicacion,
+        margenAcuario: margenAcuario > 0 ? redondear(margenAcuario).toString() : null,
         total: total.toString(),
         estadoCobro: EstadoCobroFactura.POR_COBRAR,
         creadoPor: { id: creadoPorId } as Factura['creadoPor'],
       });
       const guardada = await facturaRepo.save(factura);
+
+      // Ganancia del acuario en una venta web: la pagamos después (cuenta por pagar a acuarios).
+      if (margenAcuario > 0) {
+        await this.contabilidadService.registrarAsiento(
+          {
+            descripcion: `Ganancia del acuario — factura ${numeroFactura(guardada.numeroConsecutivo)}`,
+            origenTipo: 'factura_margen_acuario',
+            origenId: guardada.id,
+            lineas: [
+              { codigoCuenta: '5500', debe: redondear(margenAcuario) },
+              { codigoCuenta: '2110', haber: redondear(margenAcuario) },
+            ],
+          },
+          manager,
+        );
+      }
 
       for (const salida of salidas) salida.facturaId = guardada.id;
       await movimientoRepo.save(salidas);
@@ -539,6 +567,12 @@ export class FacturasService {
       'factura_costo',
       factura.id,
       `Anulación de costo de ventas — factura ${numero}`,
+    );
+    await this.contabilidadService.revertirAsiento(
+      manager,
+      'factura_margen_acuario',
+      factura.id,
+      `Anulación de ganancia del acuario — factura ${numero}`,
     );
 
     const movimientoRepo = manager.getRepository(MovimientoInventario);

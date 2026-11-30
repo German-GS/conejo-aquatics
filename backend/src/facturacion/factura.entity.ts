@@ -95,6 +95,11 @@ export class Factura {
   @Column('numeric', { precision: 12, scale: 2, default: 0 })
   devuelto: string;
 
+  // Lo que nos debemos al acuario por las unidades vendidas aquí (ventas web desde un
+  // acuario en consignación). Null = no aplica.
+  @Column('numeric', { precision: 12, scale: 2, name: 'margen_acuario', nullable: true })
+  margenAcuario: string | null;
+
   // De dónde salió la mercancía. Null = facturas anteriores a las ubicaciones.
   @ManyToOne(() => Ubicacion, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'ubicacion_id' })

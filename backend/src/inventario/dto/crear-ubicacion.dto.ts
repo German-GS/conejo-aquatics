@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { TipoUbicacion } from '../../common/enums/tipo-ubicacion.enum.js';
 
 export class CrearUbicacionDto {
@@ -14,11 +14,4 @@ export class CrearUbicacionDto {
   @IsString()
   @MaxLength(200)
   direccion?: string;
-
-  // Solo acuarios: porcentaje de comisión sobre sus ventas de consignación.
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(100)
-  porcentajeComision?: number;
 }

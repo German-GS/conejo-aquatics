@@ -47,7 +47,7 @@ export function RegistrarVentaConsignacionModal({
   const disponibles = useMemo(
     () =>
       (catalogo ?? [])
-        .filter((i) => i.tipo === "producto_general" && (existencias.get(i.id) ?? 0) > 0)
+        .filter((i) => i.tipo === "producto_general" && (existencias.get(i.id) ?? 0) > 0 && i.precioAcuario != null)
         .sort((a, b) => a.nombre.localeCompare(b.nombre)),
     [catalogo, existencias],
   );
@@ -56,7 +56,7 @@ export function RegistrarVentaConsignacionModal({
   const enExistencia = producto ? existencias.get(producto.id) ?? 0 : 0;
   const cantidadNum = Number(cantidad);
   const cantidadValida = Number.isInteger(cantidadNum) && cantidadNum >= 1 && cantidadNum <= enExistencia;
-  const precio = producto ? Number(producto.precioDetalle) : 0;
+  const precio = producto?.precioAcuario ? Number(producto.precioAcuario) : 0;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -81,7 +81,7 @@ export function RegistrarVentaConsignacionModal({
     <Modal titulo="Registrar venta del acuario" icono={<Handshake className="h-4 w-4" />} ancho="sm" capa={60} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <p className="text-sm text-abyss-900/60">
-          Lo que el acuario vendió de la consignación. La factura la emite el acuario; acá solo se descuenta el inventario.
+          Lo que el acuario vendió de la consignación. La factura la emite el acuario; nos debe el precio para el acuario de cada unidad.
         </p>
 
         <SelectorUbicacion etiqueta="Acuario" ubicaciones={acuarios} value={ubicacionId} onChange={setUbicacionId} />
@@ -94,7 +94,7 @@ export function RegistrarVentaConsignacionModal({
             className={`${inputClase} appearance-none`}
             disabled={!catalogo}
           >
-            <option value="">{catalogo && disponibles.length === 0 ? "Este acuario no tiene existencias" : "Elegí un producto…"}</option>
+            <option value="">{catalogo && disponibles.length === 0 ? "Sin productos con precio para el acuario y existencia" : "Elegí un producto…"}</option>
             {disponibles.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.nombre} (hay {existencias.get(i.id)})
@@ -121,12 +121,12 @@ export function RegistrarVentaConsignacionModal({
                 <p className="mt-1 text-xs text-abyss-900/45">Máximo {enExistencia}</p>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">Precio de lista</label>
+                <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">Precio para el acuario</label>
                 <p className="rounded-xl bg-mist-50 px-3.5 py-2.5 text-sm text-abyss-900">{formatColones(precio)} c/u</p>
               </div>
             </div>
             <p className="text-sm text-abyss-900/70">
-              Total de la venta: <span className="font-semibold text-abyss-900">{formatColones(precio * (cantidadValida ? cantidadNum : 0))}</span>
+              Nos debe: <span className="font-semibold text-abyss-900">{formatColones(precio * (cantidadValida ? cantidadNum : 0))}</span>
             </p>
           </>
         )}

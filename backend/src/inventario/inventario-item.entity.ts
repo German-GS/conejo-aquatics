@@ -60,6 +60,11 @@ export class InventarioItem {
   })
   costoUnitario: string | null;
 
+  // Mercancía en consignación: lo que el acuario nos paga por cada unidad que se vende
+  // en su local (el resto del precio al público es su ganancia). Null = no se consigna.
+  @Column('numeric', { precision: 12, scale: 2, name: 'precio_acuario', nullable: true })
+  precioAcuario: string | null;
+
   // Cache materializado (sección 3.2 del diseño): NO es la fuente de
   // verdad, se recalcula a partir del kardex (MovimientoInventario). No
   // se edita directamente desde el PATCH general del ítem — solo lo

@@ -6,13 +6,39 @@ import { formatColones, formatFecha } from "@/lib/format";
 import { Modal } from "@/components/Modal";
 import { RegistrarVentaConsignacionModal } from "@/components/consignacion/RegistrarVentaConsignacionModal";
 import { useUbicaciones } from "@/lib/ubicaciones";
+import { MovimientoAcuarioModal } from "@/components/consignacion/MovimientoAcuarioModal";
+import { ConteoAcuarioModal } from "@/components/consignacion/ConteoAcuarioModal";
 import {
-  comisionAcumulada,
   resumenConsignacion,
   ventasConsignacion,
   type AcuarioConsignacion,
   type VentaConsignacion,
 } from "@/lib/consignacion";
+
+// Casilla de saldo con su acción (cobro o pago).
+function SaldoCaja({
+  titulo,
+  monto,
+  accion,
+  onAccion,
+}: {
+  titulo: string;
+  monto: number;
+  accion: string | null;
+  onAccion: () => void;
+}) {
+  return (
+    <div className="rounded-xl bg-mist-50 px-3.5 py-2.5">
+      <p className="text-xs text-abyss-900/50">{titulo}</p>
+      <p className="font-semibold text-abyss-900">{formatColones(monto)}</p>
+      {accion && (
+        <button onClick={onAccion} className="mt-1 text-xs font-semibold text-ocean-700 hover:underline">
+          {accion}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function ConsignacionPage() {
   const { tienePermiso } = useAuth();
@@ -25,6 +51,8 @@ export default function ConsignacionPage() {
   const [anulando, setAnulando] = useState<VentaConsignacion | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [errorAnular, setErrorAnular] = useState<string | null>(null);
+  const [movimiento, setMovimiento] = useState<{ tipo: "cobro" | "pago"; acuario: AcuarioConsignacion } | null>(null);
+  const [conteoDe, setConteoDe] = useState<AcuarioConsignacion | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -98,8 +126,8 @@ export default function ConsignacionPage() {
       {acuarios && acuarios.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
           {acuarios.map((a) => {
-            const vendido = Number(a.ventasLocal) + Number(a.ventasWeb);
-            const comision = comisionAcumulada(a);
+            const porCobrar = Number(a.porCobrar);
+            const porPagar = Number(a.porPagar);
             return (
               <div key={a.id} className={`rounded-2xl border border-abyss-900/10 bg-white p-5 shadow-sm ${a.activa ? "" : "opacity-60"}`}>
                 <div className="mb-3 flex items-start justify-between gap-3">
@@ -110,28 +138,44 @@ export default function ConsignacionPage() {
                     </p>
                     {a.direccion && <p className="truncate text-xs text-abyss-900/50">{a.direccion}</p>}
                   </div>
-                  <span className="shrink-0 rounded-md bg-mist-100 px-2 py-1 text-xs font-semibold text-abyss-900/70">
-                    {a.porcentajeComision != null ? `${Number(a.porcentajeComision)} % comisión` : "Sin comisión definida"}
-                  </span>
+                  {!a.activa && <span className="shrink-0 rounded-md bg-mist-100 px-2 py-1 text-xs font-semibold text-abyss-900/60">Inactivo</span>}
                 </div>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <dt className="text-xs text-abyss-900/50">Vendido (total)</dt>
-                    <dd className="font-semibold text-abyss-900">{formatColones(vendido)}</dd>
-                    <dd className="text-xs text-abyss-900/50">
-                      {a.unidadesLocal + a.unidadesWeb} unidades · en el acuario {a.unidadesLocal}, por la web {a.unidadesWeb}
-                    </dd>
+                    <dt className="text-xs text-abyss-900/50">Vendido en su local</dt>
+                    <dd className="font-semibold text-abyss-900">{a.unidadesLocal} unidades</dd>
+                    <dd className="text-xs text-abyss-900/50">{formatColones(Number(a.ventasLocal))} a su precio</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-abyss-900/50">Vendido por la web</dt>
+                    <dd className="font-semibold text-abyss-900">{a.unidadesWeb} unidades</dd>
+                    <dd className="text-xs text-abyss-900/50">{formatColones(Number(a.ventasWeb))} cobrados por nosotros</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-abyss-900/50">En existencia</dt>
                     <dd className="font-semibold text-abyss-900">{a.enExistencia} unidades</dd>
                     <dd className="text-xs text-abyss-900/50">a costo {formatColones(Number(a.valorExistencia))}</dd>
                   </div>
-                  <div className="col-span-2 rounded-xl bg-mist-50 px-3.5 py-2.5">
-                    <dt className="text-xs text-abyss-900/50">Comisión acumulada (sin liquidar)</dt>
-                    <dd className="font-semibold text-abyss-900">{formatColones(comision)}</dd>
-                  </div>
                 </dl>
+                {puedeEditar && a.activa && (
+                  <button onClick={() => setConteoDe(a)} className="mt-3 text-xs font-semibold text-ocean-700 hover:underline">
+                    Conteo y liquidación
+                  </button>
+                )}
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <SaldoCaja
+                    titulo={porCobrar >= 0 ? "Nos debe" : "Le pagamos de más"}
+                    monto={Math.abs(porCobrar)}
+                    accion={porCobrar > 0 && puedeEditar && a.activa ? "Registrar cobro" : null}
+                    onAccion={() => setMovimiento({ tipo: "cobro", acuario: a })}
+                  />
+                  <SaldoCaja
+                    titulo={porPagar >= 0 ? "Le debemos" : "Nos debe"}
+                    monto={Math.abs(porPagar)}
+                    accion={porPagar > 0 && puedeEditar && a.activa ? "Registrar pago" : null}
+                    onAccion={() => setMovimiento({ tipo: "pago", acuario: a })}
+                  />
+                </div>
               </div>
             );
           })}
@@ -190,6 +234,29 @@ export default function ConsignacionPage() {
             </div>
           )}
         </div>
+      )}
+
+      {conteoDe && (
+        <ConteoAcuarioModal
+          ubicacionId={conteoDe.id}
+          nombre={conteoDe.nombre}
+          onClose={() => setConteoDe(null)}
+          onChanged={cargar}
+        />
+      )}
+
+      {movimiento && (
+        <MovimientoAcuarioModal
+          tipo={movimiento.tipo}
+          ubicacionId={movimiento.acuario.id}
+          nombre={movimiento.acuario.nombre}
+          saldo={Number(movimiento.tipo === "cobro" ? movimiento.acuario.porCobrar : movimiento.acuario.porPagar)}
+          onClose={() => setMovimiento(null)}
+          onSaved={() => {
+            setMovimiento(null);
+            cargar();
+          }}
+        />
       )}
 
       {registrando && (

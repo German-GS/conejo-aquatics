@@ -162,6 +162,7 @@ export class InventarioService {
       precioDetalle: dto.precioDetalle.toString(),
       precioMayoreo: dto.precioMayoreo.toString(),
       costoUnitario: dto.costoUnitario?.toString() ?? null,
+      precioAcuario: dto.precioAcuario != null ? dto.precioAcuario.toString() : null,
       stock: 0,
       categoria,
       destacado: dto.destacado ?? false,
@@ -223,6 +224,9 @@ export class InventarioService {
     }
     if (dto.costoUnitario !== undefined) {
       item.costoUnitario = dto.costoUnitario.toString();
+    }
+    if (dto.precioAcuario !== undefined) {
+      item.precioAcuario = dto.precioAcuario != null ? dto.precioAcuario.toString() : null;
     }
     if (dto.destacado !== undefined) item.destacado = dto.destacado;
     if (dto.promoLleve !== undefined || dto.promoRegalo !== undefined) {

@@ -1,4 +1,4 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 // El tipo de una ubicación no se cambia: un local no pasa a acuario ni al revés
 // sin revisar antes qué existencias tiene.
@@ -17,10 +17,4 @@ export class ActualizarUbicacionDto {
   @IsOptional()
   @IsBoolean()
   activa?: boolean;
-
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(100)
-  porcentajeComision?: number;
 }

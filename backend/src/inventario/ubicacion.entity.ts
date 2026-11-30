@@ -18,10 +18,6 @@ export class Ubicacion {
   @Column({ type: 'varchar', length: 200, nullable: true })
   direccion: string | null;
 
-  // Comisión que se queda el acuario sobre cada venta de su consignación (solo acuarios).
-  @Column('numeric', { precision: 5, scale: 2, name: 'porcentaje_comision', nullable: true })
-  porcentajeComision: string | null;
-
   @Column({ type: 'boolean', name: 'es_principal', default: false })
   esPrincipal: boolean;
 

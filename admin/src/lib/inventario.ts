@@ -27,6 +27,8 @@ export type InventarioItem = {
   precioDetalle: string;
   precioMayoreo: string;
   costoUnitario: string | null;
+  // Lo que nos paga un acuario en consignación por unidad (null = no se consigna).
+  precioAcuario: string | null;
   stock: number;
   categoria: { id: string; nombre: string; slug: string } | null;
   destacado: boolean;

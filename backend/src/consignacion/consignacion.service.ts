@@ -7,6 +7,8 @@ import { MovimientoInventario } from '../inventario/movimiento-inventario.entity
 import { UbicacionesService } from '../inventario/ubicaciones.service.js';
 import { ContabilidadService } from '../contabilidad/contabilidad.service.js';
 import { ActividadService } from '../actividad/actividad.service.js';
+import { InventarioService } from '../inventario/inventario.service.js';
+import { MotivoAjuste } from '../inventario/dto/ajustar-stock.dto.js';
 import { TipoUbicacion } from '../common/enums/tipo-ubicacion.enum.js';
 import { TipoItem } from '../common/enums/tipo-item.enum.js';
 import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
@@ -15,10 +17,29 @@ import { redondear } from '../common/util/numero.js';
 import { colonesExacto as colones } from '../common/util/formato.js';
 import type { RegistrarVentaConsignacionDto } from './dto/registrar-venta-consignacion.dto.js';
 
-// Mercancía de Conejo Aquatics en consignación. Asientos (acordados):
-//   venta:  Dr 1210 Cuentas por cobrar a acuarios / Cr 4000 Ventas  (precio de lista)
-//   costo:  Dr 5100 Costo de ventas / Cr 1300 Inventario
-// La comisión del acuario y el cobro se asientan al liquidar.
+// Saldos con cada acuario, descontando lo ya cobrado (1210) o pagado (2110).
+const SQL_POR_COBRAR = `COALESCE((SELECT SUM(v.total) FROM ventas_consignacion v
+  WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0)
+  - COALESCE((SELECT SUM(l.haber) FROM lineas_asiento l
+     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
+     WHERE a.origen_tipo IN ('cobro_acuario', 'compensacion_acuario') AND a.origen_id = u.id AND c.codigo = '1210'), 0)
+  + COALESCE((SELECT SUM(l.debe) FROM lineas_asiento l
+     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
+     WHERE a.origen_tipo = 'faltante_acuario' AND a.origen_id = u.id AND c.codigo = '1210'), 0)`;
+const SQL_POR_PAGAR = `COALESCE((SELECT SUM(f.margen_acuario) FROM facturas f
+  WHERE f.ubicacion_id = u.id AND f."estadoCobro" <> 'anulada' AND NOT f.historica), 0)
+  - COALESCE((SELECT SUM(l.debe) FROM lineas_asiento l
+     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
+     WHERE a.origen_tipo IN ('pago_acuario', 'compensacion_acuario') AND a.origen_id = u.id AND c.codigo = '2110'), 0)`;
+
+// Mercancía de Conejo Aquatics en consignación. Lo que cuenta es DÓNDE se compró:
+//  · Venta directa en el acuario: el acuario cobró el precio al público y nos debe
+//    su precio para el acuario (cuenta por cobrar 1210).
+//      venta:  Dr 1210 Cuentas por cobrar a acuarios / Cr 4000 Ventas (precio para el acuario)
+//      costo:  Dr 5100 Costo de ventas / Cr 1300 Inventario
+//  · Venta web retirada en el acuario: la cobramos nosotros y le debemos al acuario su
+//    ganancia (cuenta por pagar 2110). Ese asiento lo hace FacturasService al facturar.
+//  · Cobros al acuario: Dr 1100 Caja y bancos / Cr 1210. Pagos al acuario: Dr 2110 / Cr 1100.
 @Injectable()
 export class ConsignacionService {
   constructor(
@@ -26,6 +47,7 @@ export class ConsignacionService {
     private readonly ubicaciones: UbicacionesService,
     private readonly contabilidad: ContabilidadService,
     private readonly actividad: ActividadService,
+    private readonly inventario: InventarioService,
   ) {}
 
   async registrarVenta(dto: RegistrarVentaConsignacionDto, usuarioId: string): Promise<VentaConsignacion> {
@@ -46,7 +68,12 @@ export class ConsignacionService {
         nombreUbicacion: ubicacion.nombre,
       });
 
-      const precio = Number(item.precioDetalle);
+      if (item.precioAcuario == null) {
+        throw new BadRequestException(
+          `«${item.nombre}» no tiene precio para el acuario: cargalo en el producto antes de registrar ventas de ese producto.`,
+        );
+      }
+      const precio = Number(item.precioAcuario);
       const total = redondear(precio * dto.cantidad);
       const costo = Number(item.costoUnitario ?? 0);
       const costoTotal = redondear(costo * dto.cantidad);
@@ -189,20 +216,22 @@ export class ConsignacionService {
     );
   }
 
-  // Un renglón por acuario: lo que vendió (en su local y por la web), lo que
-  // tiene en existencia y la comisión acumulada según su porcentaje.
+  // Un renglón por acuario: lo vendido, lo que tiene en existencia y los saldos
+  // con él: por cobrar (ventas directas en su local) y por pagar (ganancia de sus
+  // ventas web), descontando los cobros y pagos ya registrados.
   resumen(): Promise<unknown[]> {
     return this.dataSource.query(`
       SELECT u.id, u.nombre, u.activa, u.direccion,
-             u.porcentaje_comision AS "porcentajeComision",
              COALESCE((SELECT SUM(v.cantidad) FROM ventas_consignacion v
                        WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0)::int AS "unidadesLocal",
-             COALESCE((SELECT SUM(v.total) FROM ventas_consignacion v
-                       WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0) AS "ventasLocal",
              COALESCE((SELECT SUM(l.cantidad) FROM factura_lineas l JOIN facturas f ON f.id = l.factura_id
                        WHERE f.ubicacion_id = u.id AND f."estadoCobro" <> 'anulada' AND NOT f.historica), 0)::int AS "unidadesWeb",
+             COALESCE((SELECT SUM(v.total) FROM ventas_consignacion v
+                       WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0) AS "ventasLocal",
              COALESCE((SELECT SUM(f.total - f.devuelto) FROM facturas f
                        WHERE f.ubicacion_id = u.id AND f."estadoCobro" <> 'anulada' AND NOT f.historica), 0) AS "ventasWeb",
+             ${SQL_POR_COBRAR} AS "porCobrar",
+             ${SQL_POR_PAGAR} AS "porPagar",
              COALESCE((SELECT SUM(s.cantidad) FROM stock_ubicacion s WHERE s.ubicacion_id = u.id), 0)::int AS "enExistencia",
              COALESCE((SELECT SUM(s.cantidad * i.costo_unitario) FROM stock_ubicacion s
                        JOIN inventario_items i ON i.id = s.item_id
@@ -211,5 +240,201 @@ export class ConsignacionService {
       WHERE u.tipo = 'consignataria'
       ORDER BY u.activa DESC, u.nombre ASC
     `);
+  }
+
+  // Cobro al acuario: nos paga lo que nos debe por sus ventas directas.
+  async registrarCobro(ubicacionId: string, monto: number, usuarioId: string) {
+    return this.movimientoConAcuario(ubicacionId, monto, usuarioId, 'cobro');
+  }
+
+  // Pago al acuario: le damos su ganancia de las ventas web.
+  async registrarPago(ubicacionId: string, monto: number, usuarioId: string) {
+    return this.movimientoConAcuario(ubicacionId, monto, usuarioId, 'pago');
+  }
+
+  private async movimientoConAcuario(
+    ubicacionId: string,
+    monto: number,
+    usuarioId: string,
+    tipo: 'cobro' | 'pago',
+  ) {
+    const ubicacion = await this.ubicaciones.buscar(ubicacionId);
+    if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
+      throw new BadRequestException(`«${ubicacion.nombre}» no es un acuario en consignación.`);
+    }
+    const monto2 = redondear(monto);
+    if (!(monto2 > 0)) throw new BadRequestException('El monto tiene que ser mayor a 0.');
+
+    await this.dataSource.transaction(async (manager) => {
+      const [saldos] = (await manager.query(
+        `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
+         FROM ubicaciones u WHERE u.id = $1`,
+        [ubicacionId],
+      )) as { porCobrar: string; porPagar: string }[];
+      const saldo = Number(tipo === 'cobro' ? saldos.porCobrar : saldos.porPagar);
+      if (monto2 > saldo) {
+        throw new BadRequestException(
+          `${tipo === 'cobro' ? 'Solo nos debe' : 'Solo le debemos'} ${saldo.toFixed(2)} a ${ubicacion.nombre}.`,
+        );
+      }
+      const cobro = tipo === 'cobro';
+      await this.contabilidad.registrarAsiento(
+        {
+          descripcion: `${cobro ? 'Cobro a' : 'Pago a'} ${ubicacion.nombre}`,
+          origenTipo: cobro ? 'cobro_acuario' : 'pago_acuario',
+          origenId: ubicacion.id,
+          lineas: cobro
+            ? [
+                { codigoCuenta: '1100', debe: monto2 },
+                { codigoCuenta: '1210', haber: monto2 },
+              ]
+            : [
+                { codigoCuenta: '2110', debe: monto2 },
+                { codigoCuenta: '1100', haber: monto2 },
+              ],
+        },
+        manager,
+      );
+    });
+
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'inventario',
+      accion: tipo === 'cobro' ? 'consignacion_cobro' : 'consignacion_pago',
+      entidadTipo: 'ubicacion',
+      entidadId: ubicacion.id,
+      entidadNombre: ubicacion.nombre,
+      descripcion: `${tipo === 'cobro' ? 'Registró un cobro a' : 'Registró un pago a'} ${ubicacion.nombre} por ${colones(monto2)}.`,
+    });
+    return { ubicacionId, monto: monto2 };
+  }
+
+  // Conteo del acuario: por producto, lo que recibió, lo que se vendió (web y en su
+  // local) y lo que hay según el sistema. Lo contado se compara con el sistema.
+  async conteo(ubicacionId: string) {
+    const ubicacion = await this.ubicaciones.buscar(ubicacionId);
+    if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
+      throw new BadRequestException(`«${ubicacion.nombre}» no es un acuario en consignación.`);
+    }
+    const filas = (await this.dataSource.query(
+      `SELECT i.id AS "itemId", i.nombre, i.codigo,
+              COALESCE(s.cantidad, 0)::int AS "enSistema",
+              COALESCE((SELECT SUM(m.cantidad) FROM movimientos_inventario m
+                        WHERE m.item_id = i.id AND m.ubicacion_id = $1
+                          AND m.tipo IN ('traslado', 'ingreso_stock') AND m.cantidad > 0), 0)::int AS "recibido",
+              COALESCE((SELECT SUM(l.cantidad) FROM factura_lineas l JOIN facturas f ON f.id = l.factura_id
+                        WHERE l.item_id = i.id AND f.ubicacion_id = $1 AND f."estadoCobro" <> 'anulada'
+                          AND NOT f.historica), 0)::int AS "vendidoWeb",
+              COALESCE((SELECT SUM(v.cantidad) FROM ventas_consignacion v
+                        WHERE v.item_id = i.id AND v.ubicacion_id = $1 AND NOT v.anulada), 0)::int AS "vendidoLocal",
+              i.precio_acuario AS "precioAcuario"
+       FROM inventario_items i
+       LEFT JOIN stock_ubicacion s ON s.item_id = i.id AND s.ubicacion_id = $1
+       WHERE i.tipo = 'producto_general'
+         AND (COALESCE(s.cantidad, 0) <> 0
+              OR EXISTS (SELECT 1 FROM movimientos_inventario m
+                         WHERE m.item_id = i.id AND m.ubicacion_id = $1 AND m.tipo = 'traslado' AND m.cantidad > 0))
+       ORDER BY i.nombre`,
+      [ubicacionId],
+    )) as unknown[];
+    const [saldos] = (await this.dataSource.query(
+      `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
+       FROM ubicaciones u WHERE u.id = $1`,
+      [ubicacionId],
+    )) as { porCobrar: string; porPagar: string }[];
+    return { ubicacion: { id: ubicacion.id, nombre: ubicacion.nombre }, lineas: filas, ...saldos };
+  }
+
+  // Aplica el conteo: cada diferencia con el sistema queda como ajuste (merma si faltó,
+  // conteo si sobró), en la ubicación del acuario. Lo que faltó se le cobra al acuario a costo.
+  async aplicarConteo(ubicacionId: string, lineas: { itemId: string; contado: number }[], usuarioId: string) {
+    const ubicacion = await this.ubicaciones.buscar(ubicacionId);
+    if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
+      throw new BadRequestException(`«${ubicacion.nombre}» no es un acuario en consignación.`);
+    }
+    const ajustes: { itemId: string; diferencia: number }[] = [];
+    for (const linea of lineas) {
+      const enSistema = await this.dataSource.query(
+        `SELECT COALESCE((SELECT cantidad FROM stock_ubicacion WHERE item_id = $1 AND ubicacion_id = $2), 0)::int AS n`,
+        [linea.itemId, ubicacionId],
+      ).then((r: { n: number }[]) => r[0].n);
+      const diferencia = linea.contado - enSistema;
+      if (diferencia === 0) continue;
+      await this.inventario.ajustarStock(
+        linea.itemId,
+        { cantidad: diferencia, motivo: diferencia < 0 ? MotivoAjuste.MERMA : MotivoAjuste.CONTEO, ubicacionId },
+        usuarioId,
+      );
+      if (diferencia < 0) {
+        const costo = await this.dataSource
+          .query(`SELECT costo_unitario AS c FROM inventario_items WHERE id = $1`, [linea.itemId])
+          .then((r: { c: string | null }[]) => Number(r[0]?.c ?? 0));
+        const monto = redondear(costo * -diferencia);
+        if (monto > 0) {
+          await this.contabilidad.registrarAsiento({
+            descripcion: `Faltante cargado a ${ubicacion.nombre}`,
+            origenTipo: 'faltante_acuario',
+            origenId: ubicacion.id,
+            lineas: [
+              { codigoCuenta: '1210', debe: monto },
+              { codigoCuenta: '5300', haber: monto },
+            ],
+          });
+        }
+      }
+      ajustes.push({ itemId: linea.itemId, diferencia });
+    }
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'inventario',
+      accion: 'consignacion_conteo',
+      entidadTipo: 'ubicacion',
+      entidadId: ubicacion.id,
+      entidadNombre: ubicacion.nombre,
+      descripcion: `Conteo de ${ubicacion.nombre}: ${ajustes.length} producto(s) con diferencia.`,
+    });
+    return { ajustes: ajustes.length };
+  }
+
+  // Compensa lo que nos debe con lo que le debemos (sin mover dinero): reduce ambos saldos.
+  async compensar(ubicacionId: string, usuarioId: string) {
+    const ubicacion = await this.ubicaciones.buscar(ubicacionId);
+    if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
+      throw new BadRequestException(`«${ubicacion.nombre}» no es un acuario en consignación.`);
+    }
+    const compensado = await this.dataSource.transaction(async (manager) => {
+      const [saldos] = (await manager.query(
+        `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
+         FROM ubicaciones u WHERE u.id = $1`,
+        [ubicacionId],
+      )) as { porCobrar: string; porPagar: string }[];
+      const cobrar = Number(saldos.porCobrar);
+      const pagar = Number(saldos.porPagar);
+      const monto = redondear(Math.min(cobrar, pagar));
+      if (!(monto > 0)) return 0;
+      await this.contabilidad.registrarAsiento(
+        {
+          descripcion: `Compensación de saldos con ${ubicacion.nombre}`,
+          origenTipo: 'compensacion_acuario',
+          origenId: ubicacion.id,
+          lineas: [
+            { codigoCuenta: '2110', debe: monto },
+            { codigoCuenta: '1210', haber: monto },
+          ],
+        },
+        manager,
+      );
+      return monto;
+    });
+    await this.actividad.registrar({
+      usuarioId,
+      area: 'inventario',
+      accion: 'consignacion_compensar',
+      entidadTipo: 'ubicacion',
+      entidadId: ubicacion.id,
+      entidadNombre: ubicacion.nombre,
+      descripcion: `Compensó saldos con ${ubicacion.nombre} por ${colones(compensado)}.`,
+    });
+    return { compensado };
   }
 }
