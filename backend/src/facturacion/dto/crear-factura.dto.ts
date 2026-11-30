@@ -89,6 +89,11 @@ export class CrearFacturaDto {
   @Type(() => PagoInicialDto)
   pagos?: PagoInicialDto[];
 
+  // De qué ubicación sale la mercancía (local principal o un acuario). Si no se indica, el principal.
+  @IsOptional()
+  @IsUUID()
+  ubicacionId?: string;
+
   // Descuento en colones sobre el total de la factura (además de los de línea).
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })

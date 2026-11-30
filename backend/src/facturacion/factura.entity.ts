@@ -15,6 +15,7 @@ import { EstadoCobroFactura } from '../common/enums/estado-cobro-factura.enum.js
 import { CondicionPago } from '../common/enums/condicion-pago.enum.js';
 import { TipoVenta } from '../common/enums/tipo-venta.enum.js';
 import { FacturaLinea } from './factura-linea.entity.js';
+import { Ubicacion } from '../inventario/ubicacion.entity.js';
 
 // Facturación interna — documento de venta con numeración consecutiva,
 // imprimible/exportable en PDF. NO es factura electrónica ante Hacienda
@@ -93,6 +94,11 @@ export class Factura {
   // total − devuelto; se mantiene en la misma transacción que cada nota.
   @Column('numeric', { precision: 12, scale: 2, default: 0 })
   devuelto: string;
+
+  // De dónde salió la mercancía. Null = facturas anteriores a las ubicaciones.
+  @ManyToOne(() => Ubicacion, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'ubicacion_id' })
+  ubicacion: Relation<Ubicacion> | null;
 
   @OneToMany(() => FacturaLinea, (linea) => linea.factura, { cascade: true })
   lineas: Relation<FacturaLinea>[];

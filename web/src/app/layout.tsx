@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Outfit } from "next/font/google";
 import { AuthClienteProvider } from "@/lib/auth-cliente";
+import { CarritoProvider } from "@/lib/carrito";
 import "./globals.css";
 
 const inter = Inter({
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${outfit.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-abyss-900">
-        <AuthClienteProvider>{children}</AuthClienteProvider>
+        <AuthClienteProvider>
+          <CarritoProvider>{children}</CarritoProvider>
+        </AuthClienteProvider>
       </body>
     </html>
   );

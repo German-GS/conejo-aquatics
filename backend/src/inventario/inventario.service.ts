@@ -5,11 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, IsNull, Not, Repository } from 'typeorm';
+import { Between, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { InventarioItem } from './inventario-item.entity.js';
 import { Lote } from './lote.entity.js';
 import { MovimientoInventario } from './movimiento-inventario.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
+import { Ubicacion } from './ubicacion.entity.js';
+import { UbicacionesService } from './ubicaciones.service.js';
 import { TipoItem } from '../common/enums/tipo-item.enum.js';
 import { EstadoLote } from '../common/enums/estado-lote.enum.js';
 import { UnidadMedida } from '../common/enums/unidad-medida.enum.js';
@@ -24,6 +26,7 @@ import type { IngresarLoteDto } from './dto/ingresar-lote.dto.js';
 import type { IngresarStockDto } from './dto/ingresar-stock.dto.js';
 import { MotivoAjuste, type AjustarStockDto } from './dto/ajustar-stock.dto.js';
 import type { RegistrarMortalidadDto } from './dto/registrar-mortalidad.dto.js';
+import type { TrasladoStockDto } from './dto/traslado-stock.dto.js';
 
 // El precio al mayoreo (distribuidores) siempre tiene que ser MENOR que el
 // precio al detalle (público). Igual o mayor no se acepta.
@@ -58,6 +61,7 @@ export class InventarioService {
     private readonly contabilidadService: ContabilidadService,
     private readonly actividad: ActividadService,
     private readonly storage: StorageService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
 
   // Campos de un producto que se siguen en la bitácora, ya en texto legible.
@@ -373,6 +377,12 @@ export class InventarioService {
       diasCuarentenaRecomendados: dto.diasCuarentenaRecomendados ?? null,
     });
     const loteGuardado = await this.loteRepo.save(lote);
+    // Los animales viven siempre en el local principal (no se consignan ni se trasladan).
+    const principal = await this.ubicaciones.resolver(null);
+    await this.ubicaciones.aplicar(this.movimientoRepo.manager, item.id, principal.id, dto.cantidadIngresada, {
+      nombreItem: item.nombre,
+      nombreUbicacion: principal.nombre,
+    });
 
     await this.registrarMovimiento({
       item,
@@ -381,6 +391,7 @@ export class InventarioService {
       cantidad: dto.cantidadIngresada,
       costoUnitario: dto.costoUnitario,
       creadoPorId,
+      ubicacion: principal,
     });
 
     item.stock += dto.cantidadIngresada;
@@ -435,6 +446,12 @@ export class InventarioService {
       );
     }
 
+    const principal = await this.ubicaciones.resolver(null);
+    await this.ubicaciones.aplicar(this.movimientoRepo.manager, lote.item.id, principal.id, -dto.cantidad, {
+      nombreItem: lote.item.nombre,
+      nombreUbicacion: principal.nombre,
+    });
+
     lote.cantidadDisponible -= dto.cantidad;
     if (lote.cantidadDisponible === 0) lote.estado = EstadoLote.AGOTADO;
     const loteGuardado = await this.loteRepo.save(lote);
@@ -444,6 +461,7 @@ export class InventarioService {
       lote: loteGuardado,
       tipo: TipoMovimiento.MORTALIDAD,
       cantidad: -dto.cantidad,
+      ubicacion: principal,
       // El costo del lote específico, no el del ítem en general — otro
       // lote del mismo ítem puede tener un costo distinto.
       costoUnitario:
@@ -492,19 +510,28 @@ export class InventarioService {
         'Los ítems de tipo "animal vivo" ingresan por lote — usá /inventario/:id/lotes.',
       );
     }
+    const ubicacion = await this.ubicaciones.resolver(dto.ubicacionId);
 
-    await this.registrarMovimiento({
-      item,
-      lote: null,
-      tipo: TipoMovimiento.INGRESO_STOCK,
-      cantidad: dto.cantidad,
-      costoUnitario: dto.costoUnitario,
-      creadoPorId,
+    const guardado = await this.movimientoRepo.manager.transaction(async (manager) => {
+      await this.ubicaciones.aplicar(manager, item.id, ubicacion.id, dto.cantidad, {
+        nombreItem: item.nombre,
+        nombreUbicacion: ubicacion.nombre,
+      });
+      await this.registrarMovimiento({
+        item,
+        lote: null,
+        tipo: TipoMovimiento.INGRESO_STOCK,
+        cantidad: dto.cantidad,
+        costoUnitario: dto.costoUnitario,
+        creadoPorId,
+        ubicacion,
+        manager,
+      });
+      item.stock += dto.cantidad;
+      item.costoUnitario = dto.costoUnitario.toString();
+      return manager.getRepository(InventarioItem).save(item);
     });
 
-    item.stock += dto.cantidad;
-    item.costoUnitario = dto.costoUnitario.toString();
-    const guardado = await this.itemRepo.save(item);
     await this.actividad.registrar({
       usuarioId: creadoPorId,
       area: 'inventario',
@@ -512,7 +539,7 @@ export class InventarioService {
       entidadTipo: 'item',
       entidadId: guardado.id,
       entidadNombre: guardado.nombre,
-      descripcion: `Ingresó ${dto.cantidad} unidades de «${guardado.nombre}» a ${colones(dto.costoUnitario)} c/u (stock: ${guardado.stock}).`,
+      descripcion: `Ingresó ${dto.cantidad} unidades de «${guardado.nombre}» en ${ubicacion.nombre} a ${colones(dto.costoUnitario)} c/u (stock total: ${guardado.stock}).`,
     });
     return guardado;
   }
@@ -529,21 +556,30 @@ export class InventarioService {
         `Ese ajuste dejaría el stock en negativo (actual: ${item.stock}).`,
       );
     }
-
-    await this.registrarMovimiento({
-      item,
-      lote: null,
-      tipo:
-        dto.motivo === MotivoAjuste.MERMA
-          ? TipoMovimiento.AJUSTE_MERMA
-          : TipoMovimiento.AJUSTE_CONTEO,
-      cantidad: dto.cantidad,
-      creadoPorId,
-    });
+    const ubicacion = await this.ubicaciones.resolver(dto.ubicacionId);
 
     const stockAnterior = item.stock;
-    item.stock = nuevoStock;
-    const guardado = await this.itemRepo.save(item);
+    const guardado = await this.movimientoRepo.manager.transaction(async (manager) => {
+      await this.ubicaciones.aplicar(manager, item.id, ubicacion.id, dto.cantidad, {
+        nombreItem: item.nombre,
+        nombreUbicacion: ubicacion.nombre,
+      });
+      await this.registrarMovimiento({
+        item,
+        lote: null,
+        tipo:
+          dto.motivo === MotivoAjuste.MERMA
+            ? TipoMovimiento.AJUSTE_MERMA
+            : TipoMovimiento.AJUSTE_CONTEO,
+        cantidad: dto.cantidad,
+        creadoPorId,
+        ubicacion,
+        manager,
+      });
+      item.stock = nuevoStock;
+      return manager.getRepository(InventarioItem).save(item);
+    });
+
     await this.actividad.registrar({
       usuarioId: creadoPorId,
       area: 'inventario',
@@ -551,9 +587,48 @@ export class InventarioService {
       entidadTipo: 'item',
       entidadId: guardado.id,
       entidadNombre: guardado.nombre,
-      descripcion: `Ajuste de ${dto.motivo === MotivoAjuste.MERMA ? 'merma' : 'conteo físico'} en «${guardado.nombre}»: ${dto.cantidad > 0 ? '+' : ''}${dto.cantidad} (stock ${stockAnterior} → ${nuevoStock}).`,
+      descripcion: `Ajuste de ${dto.motivo === MotivoAjuste.MERMA ? 'merma' : 'conteo físico'} en «${guardado.nombre}» (${ubicacion.nombre}): ${dto.cantidad > 0 ? '+' : ''}${dto.cantidad} (stock ${stockAnterior} → ${nuevoStock}).`,
     });
     return guardado;
+  }
+
+  // ---- Traslados entre ubicaciones ----
+  // Mueve existencias de una ubicación a otra. No cambia el total del producto ni
+  // genera asientos: la mercancía sigue siendo la misma, solo cambia de lugar.
+  async trasladar(itemId: string, dto: TrasladoStockDto, creadoPorId: string): Promise<InventarioItem> {
+    const item = await this.buscar(itemId);
+    if (item.tipo !== TipoItem.PRODUCTO_GENERAL) {
+      throw new BadRequestException('Los animales vivos no se trasladan: viven en el local principal.');
+    }
+    if (dto.desdeId === dto.haciaId) {
+      throw new BadRequestException('El origen y el destino son la misma ubicación.');
+    }
+    const desde = await this.ubicaciones.resolver(dto.desdeId);
+    const hacia = await this.ubicaciones.resolver(dto.haciaId);
+
+    await this.movimientoRepo.manager.transaction(async (manager) => {
+      await this.ubicaciones.aplicar(manager, item.id, desde.id, -dto.cantidad, {
+        nombreItem: item.nombre,
+        nombreUbicacion: desde.nombre,
+      });
+      await this.ubicaciones.aplicar(manager, item.id, hacia.id, dto.cantidad, {
+        nombreItem: item.nombre,
+        nombreUbicacion: hacia.nombre,
+      });
+      await this.registrarMovimiento({ item, lote: null, tipo: TipoMovimiento.TRASLADO, cantidad: -dto.cantidad, creadoPorId, ubicacion: desde, manager });
+      await this.registrarMovimiento({ item, lote: null, tipo: TipoMovimiento.TRASLADO, cantidad: dto.cantidad, creadoPorId, ubicacion: hacia, manager });
+    });
+
+    await this.actividad.registrar({
+      usuarioId: creadoPorId,
+      area: 'inventario',
+      accion: 'stock_traslado',
+      entidadTipo: 'item',
+      entidadId: item.id,
+      entidadNombre: item.nombre,
+      descripcion: `Trasladó ${dto.cantidad} de «${item.nombre}» de ${desde.nombre} a ${hacia.nombre}.`,
+    });
+    return item;
   }
 
   // ---- Kardex ----
@@ -562,7 +637,7 @@ export class InventarioService {
     const item = await this.buscar(itemId);
     return this.movimientoRepo.find({
       where: { item: { id: item.id } },
-      relations: { lote: true, creadoPor: true },
+      relations: { lote: true, creadoPor: true, ubicacion: true },
       // Sin esto, `creadoPor` trae el Usuario completo, passwordHash
       // incluido, directo en la respuesta del API.
       select: {
@@ -579,10 +654,15 @@ export class InventarioService {
     cantidad: number;
     costoUnitario?: number;
     creadoPorId: string;
+    ubicacion: Ubicacion;
+    // Si viene, el movimiento se guarda dentro de esa transacción (junto con
+    // el cambio de existencias); si no, abre la suya.
+    manager?: EntityManager;
   }): Promise<MovimientoInventario> {
     const movimiento = this.movimientoRepo.create({
       item: datos.item,
       lote: datos.lote,
+      ubicacion: datos.ubicacion,
       tipo: datos.tipo,
       cantidad: datos.cantidad,
       costoUnitario: datos.costoUnitario?.toString() ?? null,
@@ -599,8 +679,10 @@ export class InventarioService {
 
     // Movimiento y asiento se guardan juntos: si el asiento falla, el
     // movimiento tampoco queda — kardex y mayor no pueden desfasarse.
-    const guardado = await this.movimientoRepo.manager.transaction(async (manager) => {
+    const guardar = async (manager: EntityManager) => {
       const g = await manager.getRepository(MovimientoInventario).save(movimiento);
+      // Un traslado solo cambia de lugar la mercancía: no asienta nada.
+      if (datos.tipo === TipoMovimiento.TRASLADO) return g;
       await this.contabilidadService.registrarMovimientoInventario(
         {
           itemId: datos.item.id,
@@ -615,9 +697,11 @@ export class InventarioService {
         manager,
       );
       return g;
-    });
+    };
 
-    return guardado;
+    return datos.manager
+      ? guardar(datos.manager)
+      : this.movimientoRepo.manager.transaction(guardar);
   }
 
   private async generarNumeroLote(): Promise<string> {

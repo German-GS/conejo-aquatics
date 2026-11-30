@@ -55,6 +55,7 @@ export type PagoFactura = {
   referencia: string | null;
   recibido: string | null;
   anulado: boolean;
+  comprobanteTipo: string | null;
 };
 
 export type NotaCreditoResumen = {
@@ -75,6 +76,8 @@ export type PoliticaDescuento = { descuentoMaximoPct: number; sinLimite: boolean
 export type Factura = {
   id: string;
   numeroConsecutivo: number;
+  // Desde qué ubicación salió la mercancía (null = facturas anteriores a las ubicaciones).
+  ubicacion?: { id: string; nombre: string } | null;
   cliente: {
     id: string;
     nombre: string;

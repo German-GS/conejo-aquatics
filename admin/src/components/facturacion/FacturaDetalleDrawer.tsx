@@ -16,6 +16,7 @@ import {
   type Factura,
 } from "@/lib/facturas";
 import { NotaCreditoModal } from "@/components/facturacion/NotaCreditoModal";
+import { ComprobanteBoton } from "@/components/pagos/ComprobanteBoton";
 
 export function FacturaDetalleDrawer({
   facturaId,
@@ -59,6 +60,8 @@ export function FacturaDetalleDrawer({
     }
   }
 
+  const puedeAdjuntar = tienePermiso("facturacion.gestionar") || tienePermiso("pagos.registrar");
+  const recargar = () => api.get<Factura>(`/facturas/${facturaId}`).then(setFactura).catch(() => undefined);
   const f = factura;
   const anulada = f?.estadoCobro === "anulada";
   const quedanUnidades = f?.lineas.some((l) => !l.esAjuste && l.cantidad > l.cantidadDevuelta) ?? false;
@@ -108,6 +111,7 @@ export function FacturaDetalleDrawer({
                   {[f.cliente.telefono, f.cliente.email, f.cliente.ubicacion].filter(Boolean).join(" · ") || "Sin datos de contacto"}
                 </p>
                 {f.creadoPor && <p className="mt-2 text-xs text-abyss-900/45">Vendedor: {f.creadoPor.nombre}</p>}
+                <p className="mt-1 text-xs text-abyss-900/45">Sale desde: {f.ubicacion?.nombre ?? "Local Conejo Aquatics"}</p>
                 {f.condicionPago === "credito" && f.fechaVencimiento && (
                   <p className="mt-1 text-xs text-abyss-900/55">
                     Crédito a {f.diasCredito} días · vence {formatFecha(f.fechaVencimiento)}
@@ -201,7 +205,7 @@ export function FacturaDetalleDrawer({
                       const monto = Number(p.monto);
                       return (
                         <li key={p.id} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${p.anulado ? "opacity-45 line-through" : ""}`}>
-                          <span>
+                          <span className="min-w-0">
                             <span className="font-medium text-abyss-900">
                               {monto < 0 ? "Reembolso" : "Pago"} · {METODO_PAGO_LABELS[p.metodo]}
                             </span>
@@ -210,6 +214,16 @@ export function FacturaDetalleDrawer({
                               {p.referencia && ` · ${p.referencia}`}
                               {p.recibido && Number(p.recibido) > monto && ` · recibido ${formatColones(Number(p.recibido))}, vuelto ${formatColones(Number(p.recibido) - monto)}`}
                             </span>
+                            {monto > 0 && !p.anulado && (p.metodo !== "efectivo" || p.comprobanteTipo) && (
+                              <span className="mt-1 block no-underline">
+                                <ComprobanteBoton
+                                  pagoId={p.id}
+                                  tipo={p.comprobanteTipo}
+                                  puedeEditar={puedeAdjuntar}
+                                  onCambio={recargar}
+                                />
+                              </span>
+                            )}
                           </span>
                           <span className={`font-semibold ${monto < 0 ? "text-amber-700" : "text-seafoam-600"}`}>
                             {monto < 0 ? "−" : ""}

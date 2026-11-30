@@ -27,6 +27,13 @@ import { UsuarioPermiso } from './usuarios/usuario-permiso.entity.js';
 import { InventarioItem } from './inventario/inventario-item.entity.js';
 import { Lote } from './inventario/lote.entity.js';
 import { MovimientoInventario } from './inventario/movimiento-inventario.entity.js';
+import { Ubicacion } from './inventario/ubicacion.entity.js';
+import { StockUbicacion } from './inventario/stock-ubicacion.entity.js';
+import { VentaConsignacion } from './consignacion/venta-consignacion.entity.js';
+import { ConsignacionModule } from './consignacion/consignacion.module.js';
+import { PedidoWeb } from './pedidos/pedido-web.entity.js';
+import { PedidoWebLinea } from './pedidos/pedido-web-linea.entity.js';
+import { PedidosModule } from './pedidos/pedidos.module.js';
 import { Categoria } from './catalogo/categoria.entity.js';
 import { Cliente } from './clientes/cliente.entity.js';
 import { CuentaContable } from './contabilidad/cuenta-contable.entity.js';
@@ -63,6 +70,11 @@ import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
           InventarioItem,
           Lote,
           MovimientoInventario,
+          Ubicacion,
+          StockUbicacion,
+          VentaConsignacion,
+          PedidoWeb,
+          PedidoWebLinea,
           Categoria,
           Cliente,
           CuentaContable,
@@ -86,6 +98,8 @@ import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
     AuthModule,
     UsuariosModule,
     InventarioModule,
+    ConsignacionModule,
+    PedidosModule,
     CatalogoModule,
     PublicoModule,
     ClientesModule,

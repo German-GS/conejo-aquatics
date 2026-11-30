@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Award, BookOpen, Boxes, Download, Eye, FileSpreadsheet, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Award, BookOpen, Boxes, Download, Eye, FileSpreadsheet, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones } from "@/lib/format";
@@ -16,6 +16,8 @@ import { ItemFormModal } from "@/components/inventario/ItemFormModal";
 import { DetalleItemDrawer } from "@/components/inventario/DetalleItemDrawer";
 import { ImportarExcelModal } from "@/components/inventario/ImportarExcelModal";
 import { CatalogoPdfModal } from "@/components/inventario/CatalogoPdfModal";
+import { UbicacionesModal } from "@/components/inventario/UbicacionesModal";
+import { useUbicaciones } from "@/lib/ubicaciones";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { TOP_MAS_VENDIDOS, type MasVendidos } from "@/lib/ventas-historicas";
 
@@ -72,6 +74,8 @@ export default function InventarioPage() {
 
   const [descargando, setDescargando] = useState(false);
   const [catalogoAbierto, setCatalogoAbierto] = useState(false);
+  const [ubicacionesAbierto, setUbicacionesAbierto] = useState(false);
+  const { ubicaciones, recargar: recargarUbicaciones } = useUbicaciones();
 
   async function descargarExcel() {
     setDescargando(true);
@@ -161,6 +165,13 @@ export default function InventarioPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => setUbicacionesAbierto(true)}
+            className="flex items-center gap-2 rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100"
+          >
+            <MapPin className="h-4 w-4" />
+            Ubicaciones
+          </button>
           <button
             onClick={descargarExcel}
             disabled={descargando}
@@ -402,6 +413,14 @@ export default function InventarioPage() {
       )}
 
       {catalogoAbierto && <CatalogoPdfModal onClose={() => setCatalogoAbierto(false)} />}
+      {ubicacionesAbierto && ubicaciones && (
+        <UbicacionesModal
+          ubicaciones={ubicaciones}
+          puedeEditar={puedeEditar}
+          onClose={() => setUbicacionesAbierto(false)}
+          onChanged={recargarUbicaciones}
+        />
+      )}
 
       {importarAbierto && (
         <ImportarExcelModal

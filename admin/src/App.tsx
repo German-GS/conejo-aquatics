@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { Globe, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { AuthProvider, RequireAdmin, RequireAuth, RequirePermiso, RequireSistema } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import LoginPage from "@/routes/LoginPage";
@@ -7,6 +7,8 @@ import IngresoDesdeTokenPage from "@/routes/IngresoDesdeTokenPage";
 import DashboardPage from "@/routes/DashboardPage";
 import PersonalPage from "@/routes/PersonalPage";
 import InventarioPage from "@/routes/InventarioPage";
+import ConsignacionPage from "@/routes/ConsignacionPage";
+import TiendaWebPage from "@/routes/TiendaWebPage";
 import CatalogoPage from "@/routes/CatalogoPage";
 import ClientesPage from "@/routes/ClientesPage";
 import ConfiguracionPage from "@/routes/ConfiguracionPage";
@@ -56,6 +58,14 @@ export default function App() {
                 </RequirePermiso>
               }
             />
+            <Route
+              path="/consignacion"
+              element={
+                <RequirePermiso permiso="inventario.ver">
+                  <ConsignacionPage />
+                </RequirePermiso>
+              }
+            />
             <Route path="/catalogo" element={<CatalogoPage />} />
             <Route
               path="/clientes"
@@ -68,8 +78,8 @@ export default function App() {
             <Route
               path="/tienda-web"
               element={
-                <RequirePermiso permiso="clientes.gestionar">
-                  <ComingSoonPage title="Tienda en línea" icon={Globe} />
+                <RequirePermiso permiso="facturacion.gestionar">
+                  <TiendaWebPage />
                 </RequirePermiso>
               }
             />

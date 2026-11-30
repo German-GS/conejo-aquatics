@@ -68,6 +68,56 @@ export const SITIO_CONFIG_DEFECTO: SitioConfig = {
   facebookUrl: null,
 };
 
+// Punto donde el cliente recoge su pedido: el local o un acuario en consignación.
+export type PuntoRetiro = {
+  id: string;
+  nombre: string;
+  tipo: "propia" | "consignataria";
+  direccion: string | null;
+};
+
+// Cuánto se puede pedir de un producto en un punto (lo que hay menos lo ya apartado).
+export type Disponibilidad = { itemId: string; disponible: number };
+
+export type PedidoCreado = { id: string; numero: number; total: string };
+
+export type PedidoPublico = {
+  id: string;
+  numero: number;
+  estado: "pendiente" | "listo" | "entregado" | "cancelado";
+  total: string;
+  creadoEn: string;
+  ubicacion: { nombre: string; direccion: string | null };
+  lineas: { nombre: string; cantidad: number; precioUnitario: string; subtotal: string }[];
+};
+
+export type DatosPedido = {
+  ubicacionId: string;
+  nombre: string;
+  telefono: string;
+  email?: string;
+  nota?: string;
+  lineas: { itemId: string; cantidad: number }[];
+};
+
+// Mensaje claro cuando el API rechaza algo (por ejemplo, falta stock).
+export class ErrorApi extends Error {}
+
+async function enviar<T>(metodo: "POST", path: string, cuerpo: unknown): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: metodo,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cuerpo),
+    cache: "no-store",
+  });
+  const datos = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+  if (!res.ok) {
+    const msg = Array.isArray(datos?.message) ? datos.message.join(" ") : datos?.message;
+    throw new ErrorApi(msg ?? "No pudimos completar el pedido. Intentá de nuevo.");
+  }
+  return datos as T;
+}
+
 export const publico = {
   categorias: () => obtener<NodoCategoria[]>("/publico/categorias"),
   productos: (categoriaId?: string) =>
@@ -76,6 +126,12 @@ export const publico = {
     ),
   destacados: () => obtener<ProductoPublico[]>("/publico/destacados"),
   sitioConfig: () => obtener<SitioConfig>("/publico/sitio-config"),
+  puntosRetiro: () => obtener<PuntoRetiro[]>("/publico/puntos-retiro"),
+  disponibilidad: (ubicacionId: string) =>
+    obtener<Disponibilidad[]>(`/publico/disponibilidad/${ubicacionId}`),
+  crearPedido: (datos: DatosPedido) =>
+    enviar<PedidoCreado>("POST", "/publico/pedidos", datos),
+  pedido: (id: string) => obtener<PedidoPublico>(`/publico/pedidos/${id}`),
 };
 
 export function urlImagen(ruta: string | null): string | null {

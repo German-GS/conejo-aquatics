@@ -57,6 +57,9 @@ export class PagosService {
       recibido?: number;
       usuarioId: string;
       fecha?: string;
+      // Los pagos de una factura se crean en la misma transacción (misma hora): con esto
+      // conservan el orden en que se escribieron, para poder ligarles su comprobante.
+      creadoEn?: Date;
     },
   ): Promise<Pago> {
     const pagoRepo = manager.getRepository(Pago);
@@ -69,6 +72,7 @@ export class PagosService {
         referencia: datos.referencia ?? null,
         recibido: datos.recibido !== undefined ? datos.recibido.toString() : null,
         creadoPor: { id: datos.usuarioId } as Pago['creadoPor'],
+        ...(datos.creadoEn && { creadoEn: datos.creadoEn }),
       }),
     );
     await this.contabilidadService.registrarPagoCobro(manager, {

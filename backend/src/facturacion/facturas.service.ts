@@ -18,6 +18,7 @@ import { MovimientoInventario } from '../inventario/movimiento-inventario.entity
 import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
 import { EstadoCobroFactura } from '../common/enums/estado-cobro-factura.enum.js';
 import { PoliticaFacturacionService } from './politica-facturacion.service.js';
+import { UbicacionesService } from '../inventario/ubicaciones.service.js';
 import { Permiso } from '../common/enums/permiso.enum.js';
 import { TipoCliente } from '../common/enums/tipo-cliente.enum.js';
 import { MetodoPago } from '../common/enums/metodo-pago.enum.js';
@@ -58,6 +59,7 @@ export class FacturasService {
     private readonly pagosService: PagosService,
     private readonly actividad: ActividadService,
     private readonly politica: PoliticaFacturacionService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
 
   // Ventas de hoy/ayer y saldo por cobrar — salen del libro mayor, no de
@@ -142,7 +144,7 @@ export class FacturasService {
   async buscar(id: string) {
     const factura = await this.facturaRepo.findOne({
       where: { id },
-      relations: { cliente: true, lineas: true, creadoPor: true },
+      relations: { cliente: true, lineas: true, creadoPor: true, ubicacion: true },
       select: { cliente: CLIENTE_SEGURO, creadoPor: { id: true, nombre: true } },
     });
     if (!factura) throw new NotFoundException('Factura no encontrada.');
@@ -153,7 +155,7 @@ export class FacturasService {
     // Historial de la factura: cobros/reembolsos y notas de crédito, para el detalle.
     const [pagos, notasCredito] = await Promise.all([
       this.dataSource.query(
-        `SELECT id, monto, metodo, fecha, referencia, recibido, anulado FROM pagos WHERE factura_id = $1 ORDER BY creado_en`,
+        `SELECT id, monto, metodo, fecha, referencia, recibido, anulado, comprobante_tipo AS "comprobanteTipo" FROM pagos WHERE factura_id = $1 ORDER BY creado_en, id`,
         [id],
       ) as Promise<unknown[]>,
       this.dataSource.query(
@@ -178,6 +180,9 @@ export class FacturasService {
       const facturaRepo = manager.getRepository(Factura);
       const lineaRepo = manager.getRepository(FacturaLinea);
       const movimientoRepo = manager.getRepository(MovimientoInventario);
+      // De qué ubicación sale la mercancía (por defecto, el local principal).
+      const ubicacion = await this.ubicaciones.resolver(dto.ubicacionId, manager);
+      const principal = await this.ubicaciones.resolver(null, manager);
 
       const cliente = await clienteRepo.findOneBy({ id: dto.clienteId });
       if (!cliente) throw new NotFoundException('Cliente no encontrado.');
@@ -208,9 +213,15 @@ export class FacturasService {
         // Promoción al por mayor: por cada «lleve N» se regalan M. Solo en ventas al por mayor.
         const bonificadas = dto.tipoVenta === TipoVenta.MAYOREO ? unidadesBonificadas(item, l.cantidad) : 0;
         const salen = l.cantidad + bonificadas; // lo que realmente sale del inventario
-        if (item.stock < salen) {
+        if (item.tipo === TipoItem.ANIMAL_VIVO && ubicacion.id !== principal.id) {
           throw new BadRequestException(
-            `Stock insuficiente de "${item.nombre}" (disponible: ${item.stock}, pedido: ${l.cantidad}${bonificadas ? ` + ${bonificadas} de bonificación` : ''}).`,
+            `Los animales vivos solo se venden desde ${principal.nombre}, no desde ${ubicacion.nombre}.`,
+          );
+        }
+        const enUbicacion = await this.ubicaciones.cantidadEn(manager, item.id, ubicacion.id);
+        if (enUbicacion < salen) {
+          throw new BadRequestException(
+            `Stock insuficiente de "${item.nombre}" en ${ubicacion.nombre} (disponible: ${enUbicacion}, pedido: ${l.cantidad}${bonificadas ? ` + ${bonificadas} de bonificación` : ''}).`,
           );
         }
 
@@ -271,6 +282,7 @@ export class FacturasService {
               movimientoRepo.create({
                 item,
                 lote,
+                ubicacion,
                 tipo: TipoMovimiento.VENTA_FACTURA,
                 cantidad: -tomar,
                 costoUnitario: lote.valorUnitario,
@@ -288,6 +300,7 @@ export class FacturasService {
             movimientoRepo.create({
               item,
               lote: null,
+              ubicacion,
               tipo: TipoMovimiento.VENTA_FACTURA,
               cantidad: -salen,
               costoUnitario: item.costoUnitario,
@@ -296,6 +309,10 @@ export class FacturasService {
           );
         }
 
+        await this.ubicaciones.aplicar(manager, item.id, ubicacion.id, -salen, {
+          nombreItem: item.nombre,
+          nombreUbicacion: ubicacion.nombre,
+        });
         item.stock -= salen;
         await itemRepo.save(item);
 
@@ -400,6 +417,7 @@ export class FacturasService {
         motivoDescuento: descuentoTotal > 0 ? motivo : null,
         nota: dto.nota?.trim() || null,
         nombreCliente: dto.nombreCliente?.trim() || null,
+        ubicacion,
         total: total.toString(),
         estadoCobro: EstadoCobroFactura.POR_COBRAR,
         creadoPor: { id: creadoPorId } as Factura['creadoPor'],
@@ -421,8 +439,10 @@ export class FacturasService {
       // Contado: se cobra en el acto — cada pago y su asiento (Caja contra
       // Cuentas por cobrar) quedan en la misma transacción que la factura.
       if (dto.condicionPago === CondicionPago.CONTADO && total > 0) {
-        for (const p of pagos) {
+        const inicio = Date.now();
+        for (const [i, p] of pagos.entries()) {
           await this.pagosService.registrarEnTransaccion(manager, {
+            creadoEn: new Date(inicio + i),
             factura: guardada,
             monto: p.monto,
             metodo: p.metodo,
@@ -524,10 +544,16 @@ export class FacturasService {
     const movimientoRepo = manager.getRepository(MovimientoInventario);
     const salidas = await movimientoRepo.find({
       where: { facturaId: factura.id, tipo: TipoMovimiento.VENTA_FACTURA },
-      relations: { item: true, lote: true },
+      relations: { item: true, lote: true, ubicacion: true },
     });
+    const principal = await this.ubicaciones.resolver(null, manager);
     for (const salida of salidas) {
       const devuelve = -salida.cantidad;
+      const ubicacion = salida.ubicacion ?? principal;
+      await this.ubicaciones.aplicar(manager, salida.item.id, ubicacion.id, devuelve, {
+        nombreItem: salida.item.nombre,
+        nombreUbicacion: ubicacion.nombre,
+      });
       salida.item.stock += devuelve;
       await manager.getRepository(InventarioItem).save(salida.item);
 
@@ -543,6 +569,7 @@ export class FacturasService {
         movimientoRepo.create({
           item: salida.item,
           lote: salida.lote,
+          ubicacion,
           tipo: TipoMovimiento.DEVOLUCION_VENTA,
           cantidad: devuelve,
           costoUnitario: salida.costoUnitario,

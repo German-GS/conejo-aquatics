@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { ClipboardList, Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/Modal";
+import { SelectorUbicacion } from "./SelectorUbicacion";
+import { principalDe, useUbicaciones } from "@/lib/ubicaciones";
 
 type Motivo = "merma" | "conteo";
 
@@ -21,6 +23,9 @@ export function AjusteStockModal({
   const [motivo, setMotivo] = useState<Motivo>("merma");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { ubicaciones } = useUbicaciones();
+  const [ubicacionElegida, setUbicacionElegida] = useState("");
+  const ubicacionId = ubicacionElegida || principalDe(ubicaciones ?? null)?.id || "";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -28,7 +33,7 @@ export function AjusteStockModal({
     setLoading(true);
     try {
       const valor = Number(cantidad) * (signo === "resta" ? -1 : 1);
-      await api.post(`/inventario/${itemId}/ajuste`, { cantidad: valor, motivo });
+      await api.post(`/inventario/${itemId}/ajuste`, { cantidad: valor, motivo, ubicacionId });
       onSaved();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo ajustar el stock.");
@@ -40,6 +45,9 @@ export function AjusteStockModal({
   return (
     <Modal titulo="Ajustar stock" icono={<ClipboardList className="h-4 w-4" />} tono="ambar" ancho="sm" capa={60} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {ubicaciones && (
+          <SelectorUbicacion etiqueta="Dónde ocurrió" ubicaciones={ubicaciones} value={ubicacionId} onChange={setUbicacionElegida} />
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"

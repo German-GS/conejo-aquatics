@@ -5,12 +5,14 @@ import Link from "next/link";
 import { ChevronDown, Fish, Menu, Search, ShoppingCart, X } from "lucide-react";
 import { publico, type NodoCategoria } from "@/lib/api";
 import { CuentaMenu } from "@/components/CuentaMenu";
+import { useCarrito } from "@/lib/carrito";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [secciones, setSecciones] = useState<NodoCategoria[]>([]);
   const [dropdownAbierto, setDropdownAbierto] = useState<string | null>(null);
+  const { cantidadTotal } = useCarrito();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -92,6 +94,12 @@ export function Navbar() {
               )}
             </div>
           ))}
+          <Link
+            href="/comprar"
+            className="text-sm font-medium text-abyss-900/70 transition-colors hover:text-turquoise-500"
+          >
+            Comprar en línea
+          </Link>
           <a
             href="#mayoreo"
             className="text-sm font-medium text-abyss-900/70 transition-colors hover:text-turquoise-500"
@@ -108,15 +116,18 @@ export function Navbar() {
             <Search className="h-5 w-5" />
           </button>
           <CuentaMenu />
-          <button
+          <Link
+            href="/carrito"
             aria-label="Carrito"
             className="relative rounded-full p-2.5 text-abyss-900/70 transition-colors hover:bg-mist-100 hover:text-ocean-700"
           >
             <ShoppingCart className="h-5 w-5" />
-            <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-seafoam-500 text-[10px] font-bold text-white">
-              0
-            </span>
-          </button>
+            {cantidadTotal > 0 && (
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-seafoam-500 px-1 text-[10px] font-bold text-white">
+                {cantidadTotal}
+              </span>
+            )}
+          </Link>
         </div>
 
         <button
@@ -152,6 +163,13 @@ export function Navbar() {
                 ))}
               </div>
             ))}
+            <Link
+              href="/comprar"
+              onClick={() => setOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-abyss-900/80 hover:bg-mist-100"
+            >
+              Comprar en línea
+            </Link>
             <a
               href="#mayoreo"
               onClick={() => setOpen(false)}

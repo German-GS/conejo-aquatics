@@ -1,4 +1,4 @@
-import { IsInt, IsPositive, Min } from 'class-validator';
+import { IsInt, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
 
 export class IngresarStockDto {
   @IsInt()
@@ -8,4 +8,9 @@ export class IngresarStockDto {
   // Obligatorio: sin esto, Contabilidad no puede asentar el ingreso.
   @Min(0)
   costoUnitario: number;
+
+  // Dónde entra la mercancía. Si no se indica, va a la ubicación principal.
+  @IsOptional()
+  @IsUUID()
+  ubicacionId?: string;
 }

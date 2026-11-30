@@ -1,23 +1,5 @@
 import { NavLink } from "react-router-dom";
-import {
-  BarChart3,
-  Boxes,
-  FileText,
-  Fish,
-  Globe,
-  HandCoins,
-  Home,
-  IdCard,
-  History,
-  Trophy,
-  Landmark,
-  Settings,
-  ShieldCheck,
-  ShoppingCart,
-  Tags,
-  Users,
-  X,
-} from "lucide-react";
+import { BarChart3, Boxes, FileText, Fish, Globe, HandCoins, Home, IdCard, History, Trophy, Landmark, Settings, ShieldCheck, ShoppingCart, Tags, Users, X, Handshake } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Permiso } from "@/lib/permisos";
 
@@ -33,6 +15,7 @@ const NAV: {
   { to: "/", label: "Inicio", icon: Home, end: true },
   { to: "/pos", label: "Punto de venta", icon: ShoppingCart, permiso: "pos.vender" },
   { to: "/inventario", label: "Inventario", icon: Boxes, permiso: "inventario.ver" },
+  { to: "/consignacion", label: "Consignación", icon: Handshake, permiso: "inventario.ver" },
   { to: "/catalogo", label: "Catálogo", icon: Tags },
   { to: "/clientes", label: "Clientes", icon: Users, permiso: "clientes.gestionar" },
   { to: "/tienda-web", label: "Tienda en línea", icon: Globe, permiso: "clientes.gestionar" },

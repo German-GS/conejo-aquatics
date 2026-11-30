@@ -12,6 +12,7 @@ import {
 import type { Pago } from "@/lib/pagos";
 import { RegistrarPagoModal } from "@/components/pagos/RegistrarPagoModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ComprobanteBoton } from "@/components/pagos/ComprobanteBoton";
 
 export default function PagosPage() {
   const [pendientes, setPendientes] = useState<Factura[] | null>(null);
@@ -201,6 +202,11 @@ export default function PagosPage() {
                     {METODO_PAGO_LABELS[p.metodo]}
                     {p.referencia && (
                       <span className="text-xs text-abyss-900/40"> · {p.referencia}</span>
+                    )}
+                    {Number(p.monto) > 0 && !p.anulado && (p.metodo !== "efectivo" || p.comprobanteTipo) && (
+                      <div className="mt-1">
+                        <ComprobanteBoton pagoId={p.id} tipo={p.comprobanteTipo} puedeEditar onCambio={cargar} />
+                      </div>
                     )}
                   </td>
                   <td

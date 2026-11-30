@@ -24,6 +24,10 @@ import { InventarioService } from './inventario.service.js';
 import { ImportacionInventarioService } from './importacion-inventario.service.js';
 import { ExportacionInventarioService } from './exportacion-inventario.service.js';
 import { CatalogoPdfService } from './catalogo-pdf.service.js';
+import { UbicacionesService } from './ubicaciones.service.js';
+import { CrearUbicacionDto } from './dto/crear-ubicacion.dto.js';
+import { ActualizarUbicacionDto } from './dto/actualizar-ubicacion.dto.js';
+import { TrasladoStockDto } from './dto/traslado-stock.dto.js';
 import { StorageService } from '../common/storage/storage.service.js';
 import { CrearItemDto } from './dto/crear-item.dto.js';
 import { ActualizarItemDto } from './dto/actualizar-item.dto.js';
@@ -48,7 +52,37 @@ export class InventarioController {
     private readonly exportacionService: ExportacionInventarioService,
     private readonly catalogoPdf: CatalogoPdfService,
     private readonly storage: StorageService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
+
+  // --- Ubicaciones (local principal y acuarios en consignación) ---
+  // Antes de @Get(':id') a propósito. Sin permiso especial: el selector de
+  // ubicación lo usa quien factura o cobra, no solo quien ve inventario.
+  @Get('ubicaciones')
+  listarUbicaciones() {
+    return this.ubicaciones.listar();
+  }
+
+  @Get('ubicaciones/:id/stock')
+  stockDeUbicacion(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ubicaciones.existenciasDeUbicacion(id);
+  }
+
+  @Post('ubicaciones')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  crearUbicacion(@Body() dto: CrearUbicacionDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.ubicaciones.crear(dto, usuario.id);
+  }
+
+  @Patch('ubicaciones/:id')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  actualizarUbicacion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarUbicacionDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.ubicaciones.actualizar(id, dto, usuario.id);
+  }
 
   @Get()
   @RequirePermissions(Permiso.INVENTARIO_VER)
@@ -214,6 +248,24 @@ export class InventarioController {
     @CurrentUser() usuario: UsuarioAutenticado,
   ) {
     return this.inventarioService.ajustarStock(id, dto, usuario.id);
+  }
+
+  // Traslado de mercancía entre dos ubicaciones (local → acuario, o de vuelta).
+  @Post(':id/traslados')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  trasladar(
+    @Param('id') id: string,
+    @Body() dto: TrasladoStockDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.inventarioService.trasladar(id, dto, usuario.id);
+  }
+
+  // Cuánto hay de este producto en cada ubicación.
+  @Get(':id/existencias')
+  @RequirePermissions(Permiso.INVENTARIO_VER)
+  existencias(@Param('id') id: string) {
+    return this.ubicaciones.existenciasDeItem(id);
   }
 
   // --- Kardex ---

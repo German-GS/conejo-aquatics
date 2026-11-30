@@ -10,6 +10,7 @@ import {
 import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
 import { InventarioItem } from './inventario-item.entity.js';
 import { Lote } from './lote.entity.js';
+import { Ubicacion } from './ubicacion.entity.js';
 import { Usuario } from '../usuarios/usuario.entity.js';
 
 // El kardex: fuente de verdad de todo cambio de stock (principio 5 del
@@ -27,6 +28,12 @@ export class MovimientoInventario {
   @ManyToOne(() => Lote, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'lote_id' })
   lote: Relation<Lote> | null;
+
+  // Dónde ocurrió el movimiento. Null = movimientos anteriores a las ubicaciones
+  // (se tratan como de la ubicación principal).
+  @ManyToOne(() => Ubicacion, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'ubicacion_id' })
+  ubicacion: Relation<Ubicacion> | null;
 
   @Column({ type: 'enum', enum: TipoMovimiento })
   tipo: TipoMovimiento;

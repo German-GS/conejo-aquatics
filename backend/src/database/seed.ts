@@ -7,6 +7,8 @@ import { UsuarioPermiso } from '../usuarios/usuario-permiso.entity.js';
 import { InventarioItem } from '../inventario/inventario-item.entity.js';
 import { Lote } from '../inventario/lote.entity.js';
 import { MovimientoInventario } from '../inventario/movimiento-inventario.entity.js';
+import { Ubicacion } from '../inventario/ubicacion.entity.js';
+import { StockUbicacion } from '../inventario/stock-ubicacion.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
 import { Cliente } from '../clientes/cliente.entity.js';
 import { CuentaContable } from '../contabilidad/cuenta-contable.entity.js';
@@ -30,6 +32,8 @@ async function seed() {
       InventarioItem,
       Lote,
       MovimientoInventario,
+      Ubicacion,
+      StockUbicacion,
       Categoria,
       Cliente,
       CuentaContable,

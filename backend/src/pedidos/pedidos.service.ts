@@ -1,0 +1,269 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import { PedidoWeb } from './pedido-web.entity.js';
+import { PedidoWebLinea } from './pedido-web-linea.entity.js';
+import { Cliente } from '../clientes/cliente.entity.js';
+import { InventarioItem } from '../inventario/inventario-item.entity.js';
+import { UbicacionesService } from '../inventario/ubicaciones.service.js';
+import { FacturasService } from '../facturacion/facturas.service.js';
+import { EstadoPedido } from '../common/enums/estado-pedido.enum.js';
+import { TipoItem } from '../common/enums/tipo-item.enum.js';
+import { TipoVenta } from '../common/enums/tipo-venta.enum.js';
+import { CondicionPago } from '../common/enums/condicion-pago.enum.js';
+import { TipoCliente } from '../common/enums/tipo-cliente.enum.js';
+import { redondear } from '../common/util/numero.js';
+import type { UsuarioAutenticado } from '../auth/usuario-autenticado.interface.js';
+import type { CrearPedidoWebDto } from './dto/crear-pedido-web.dto.js';
+import type { EntregarPedidoDto } from './dto/entregar-pedido.dto.js';
+
+const ESTADOS_ACTIVOS = [EstadoPedido.PENDIENTE, EstadoPedido.LISTO];
+
+// Pedidos de la tienda en línea. Un pedido aparta mercancía de su punto de retiro
+// (no se descuenta hasta que se entrega). Al entregarlo se factura como cualquier venta.
+@Injectable()
+export class PedidosService {
+  constructor(
+    @InjectRepository(PedidoWeb)
+    private readonly pedidoRepo: Repository<PedidoWeb>,
+    @InjectRepository(Cliente)
+    private readonly clienteRepo: Repository<Cliente>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly ubicaciones: UbicacionesService,
+    private readonly facturas: FacturasService,
+  ) {}
+
+  // ---- Público (tienda en línea) ----
+
+  puntosRetiro(): Promise<unknown[]> {
+    return this.dataSource.query(
+      `SELECT id, nombre, tipo, direccion FROM ubicaciones WHERE activa ORDER BY es_principal DESC, nombre ASC`,
+    );
+  }
+
+  // Lo que se puede pedir desde un punto: lo que hay menos lo que ya está apartado.
+  async disponibilidad(ubicacionId: string): Promise<{ itemId: string; disponible: number }[]> {
+    await this.ubicaciones.resolver(ubicacionId);
+    return this.dataSource.query(
+      `SELECT s.item_id AS "itemId", (s.cantidad - COALESCE(r.reservado, 0))::int AS disponible
+       FROM stock_ubicacion s
+       JOIN inventario_items i ON i.id = s.item_id AND i.tipo = 'producto_general'
+       LEFT JOIN (
+         SELECT l.item_id, SUM(l.cantidad)::int AS reservado
+         FROM pedido_web_lineas l JOIN pedidos_web p ON p.id = l.pedido_id
+         WHERE p.ubicacion_id = $1 AND p.estado IN ('pendiente', 'listo')
+         GROUP BY l.item_id
+       ) r ON r.item_id = s.item_id
+       WHERE s.ubicacion_id = $1 AND (s.cantidad - COALESCE(r.reservado, 0)) > 0`,
+      [ubicacionId],
+    );
+  }
+
+  async crearPedido(dto: CrearPedidoWebDto): Promise<{ id: string; numero: number; total: string }> {
+    const guardado = await this.dataSource.transaction(async (manager) => {
+      const ubicacion = await this.ubicaciones.resolver(dto.ubicacionId, manager);
+
+      // Si el mismo producto viene repetido, se suma antes de validar el stock.
+      const cantidades = new Map<string, number>();
+      for (const linea of dto.lineas) {
+        cantidades.set(linea.itemId, (cantidades.get(linea.itemId) ?? 0) + linea.cantidad);
+      }
+
+      const lineas: PedidoWebLinea[] = [];
+      let total = 0;
+      for (const [itemId, cantidad] of cantidades) {
+        const item = await manager.getRepository(InventarioItem).findOneBy({ id: itemId });
+        if (!item) throw new NotFoundException('Uno de los productos ya no existe.');
+        if (item.tipo !== TipoItem.PRODUCTO_GENERAL) {
+          throw new BadRequestException(`«${item.nombre}» no se vende en línea por ahora: consultalo por WhatsApp.`);
+        }
+        const disponible = await this.disponibleEn(manager, itemId, ubicacion.id);
+        if (cantidad > disponible) {
+          throw new BadRequestException(
+            disponible > 0
+              ? `Solo quedan ${disponible} de «${item.nombre}» en ${ubicacion.nombre}.`
+              : `«${item.nombre}» ya no está disponible en ${ubicacion.nombre}.`,
+          );
+        }
+        const precio = Number(item.precioDetalle);
+        const subtotal = redondear(precio * cantidad);
+        total += subtotal;
+        lineas.push(
+          manager.getRepository(PedidoWebLinea).create({
+            item,
+            cantidad,
+            precioUnitario: precio.toString(),
+            subtotal: subtotal.toString(),
+          }),
+        );
+      }
+
+      const guardado = await manager.getRepository(PedidoWeb).save(
+        manager.getRepository(PedidoWeb).create({
+          ubicacion,
+          nombre: dto.nombre.trim(),
+          telefono: dto.telefono.trim(),
+          email: dto.email?.trim().toLowerCase() || null,
+          nota: dto.nota?.trim() || null,
+          estado: EstadoPedido.PENDIENTE,
+          total: redondear(total).toString(),
+          lineas,
+        }),
+      );
+      return guardado;
+    });
+    return { id: guardado.id, numero: guardado.numero, total: guardado.total };
+  }
+
+  // Lo que ve el cliente de su pedido (sin datos de contacto).
+  async detallePublico(id: string) {
+    const pedido = await this.pedidoRepo.findOne({
+      where: { id },
+      relations: { ubicacion: true, lineas: { item: true } },
+    });
+    if (!pedido) throw new NotFoundException('Pedido no encontrado.');
+    return {
+      id: pedido.id,
+      numero: pedido.numero,
+      estado: pedido.estado,
+      total: pedido.total,
+      creadoEn: pedido.creadoEn,
+      ubicacion: { nombre: pedido.ubicacion.nombre, direccion: pedido.ubicacion.direccion },
+      lineas: pedido.lineas.map((l) => ({
+        nombre: l.item.nombre,
+        cantidad: l.cantidad,
+        precioUnitario: l.precioUnitario,
+        subtotal: l.subtotal,
+      })),
+    };
+  }
+
+  // ---- Administración ----
+
+  async listar(estado?: EstadoPedido) {
+    const pedidos = await this.pedidoRepo.find({
+      where: estado ? { estado } : {},
+      relations: { ubicacion: true, lineas: { item: true }, factura: true },
+      order: { creadoEn: 'DESC' },
+      take: 200,
+    });
+    return pedidos.map((p) => ({
+      id: p.id,
+      numero: p.numero,
+      estado: p.estado,
+      total: p.total,
+      nombre: p.nombre,
+      telefono: p.telefono,
+      email: p.email,
+      nota: p.nota,
+      creadoEn: p.creadoEn,
+      ubicacion: { id: p.ubicacion.id, nombre: p.ubicacion.nombre, direccion: p.ubicacion.direccion },
+      lineas: p.lineas.map((l) => ({
+        itemId: l.item.id,
+        nombre: l.item.nombre,
+        cantidad: l.cantidad,
+        precioUnitario: l.precioUnitario,
+        subtotal: l.subtotal,
+      })),
+      factura: p.factura ? { id: p.factura.id, numeroConsecutivo: p.factura.numeroConsecutivo } : null,
+    }));
+  }
+
+  async marcarListo(id: string): Promise<PedidoWeb> {
+    const pedido = await this.buscarActivo(id);
+    if (pedido.estado !== EstadoPedido.PENDIENTE) {
+      throw new BadRequestException('Solo se marca como listo un pedido pendiente.');
+    }
+    pedido.estado = EstadoPedido.LISTO;
+    return this.pedidoRepo.save(pedido);
+  }
+
+  // Cancelar libera la mercancía apartada (deja de contar como reservada).
+  async cancelar(id: string): Promise<PedidoWeb> {
+    const pedido = await this.buscarActivo(id);
+    pedido.estado = EstadoPedido.CANCELADO;
+    return this.pedidoRepo.save(pedido);
+  }
+
+  // Entrega: factura el pedido como venta de contado en su punto de retiro y lo
+  // deja como entregado. Si la factura falla (por ejemplo, otra venta tomó la
+  // mercancía), el pedido queda como estaba.
+  async entregar(id: string, dto: EntregarPedidoDto, usuario: UsuarioAutenticado) {
+    const pedido = await this.pedidoRepo.findOne({
+      where: { id },
+      relations: { ubicacion: true, lineas: { item: true } },
+    });
+    if (!pedido) throw new NotFoundException('Pedido no encontrado.');
+    if (!ESTADOS_ACTIVOS.includes(pedido.estado)) {
+      throw new BadRequestException(`Este pedido está ${pedido.estado} y no se puede entregar.`);
+    }
+
+    const cliente = await this.clientePara(pedido);
+    const factura = await this.facturas.crear(
+      {
+        clienteId: cliente.id,
+        tipoVenta: TipoVenta.DETALLE,
+        condicionPago: CondicionPago.CONTADO,
+        pagos: [
+          {
+            metodo: dto.metodoPago,
+            monto: Number(pedido.total),
+            ...(dto.referencia?.trim() && { referencia: dto.referencia.trim() }),
+          },
+        ],
+        ubicacionId: pedido.ubicacion.id,
+        lineas: pedido.lineas.map((l) => ({ itemId: l.item.id, cantidad: l.cantidad })),
+        nota: `Pedido en línea N.° ${pedido.numero}${pedido.nota ? ` — ${pedido.nota}` : ''}`.slice(0, 300),
+      },
+      usuario,
+    );
+
+    pedido.estado = EstadoPedido.ENTREGADO;
+    pedido.factura = { id: factura.id } as PedidoWeb['factura'];
+    await this.pedidoRepo.save(pedido);
+    return { pedido, factura };
+  }
+
+  // ---- Auxiliares ----
+
+  // Mercancía que se puede apartar en un punto: lo que hay menos lo ya apartado.
+  // Bloquea la fila de existencias para que dos pedidos no tomen lo mismo a la vez.
+  private async disponibleEn(manager: EntityManager, itemId: string, ubicacionId: string): Promise<number> {
+    const [fila] = (await manager.query(
+      `SELECT cantidad FROM stock_ubicacion WHERE item_id = $1 AND ubicacion_id = $2 FOR UPDATE`,
+      [itemId, ubicacionId],
+    )) as { cantidad: number }[];
+    const [reserva] = (await manager.query(
+      `SELECT COALESCE(SUM(l.cantidad), 0)::int AS n
+       FROM pedido_web_lineas l JOIN pedidos_web p ON p.id = l.pedido_id
+       WHERE l.item_id = $1 AND p.ubicacion_id = $2 AND p.estado IN ('pendiente', 'listo')`,
+      [itemId, ubicacionId],
+    )) as { n: number }[];
+    return (fila ? Number(fila.cantidad) : 0) - Number(reserva.n);
+  }
+
+  private async buscarActivo(id: string): Promise<PedidoWeb> {
+    const pedido = await this.pedidoRepo.findOneBy({ id });
+    if (!pedido) throw new NotFoundException('Pedido no encontrado.');
+    if (!ESTADOS_ACTIVOS.includes(pedido.estado)) {
+      throw new BadRequestException(`Este pedido ya está ${pedido.estado}.`);
+    }
+    return pedido;
+  }
+
+  // Cliente de la factura: el que ya tiene ese teléfono, o uno nuevo con los datos del pedido.
+  private async clientePara(pedido: PedidoWeb): Promise<Cliente> {
+    const existente = await this.clienteRepo.findOneBy({ telefono: pedido.telefono });
+    if (existente) return existente;
+    const emailLibre = pedido.email && !(await this.clienteRepo.findOneBy({ email: pedido.email }));
+    return this.clienteRepo.save(
+      this.clienteRepo.create({
+        nombre: pedido.nombre,
+        telefono: pedido.telefono,
+        email: emailLibre ? pedido.email : null,
+        tipoCliente: TipoCliente.DETALLE,
+        activo: true,
+      }),
+    );
+  }
+}

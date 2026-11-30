@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { UbicacionesService } from '../inventario/ubicaciones.service.js';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { Factura } from './factura.entity.js';
@@ -28,6 +29,7 @@ export class NotasCreditoService {
     private readonly contabilidad: ContabilidadService,
     private readonly pagos: PagosService,
     private readonly actividad: ActividadService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
 
   async crear(dto: CrearNotaCreditoDto, usuarioId: string): Promise<NotaCredito> {
@@ -201,9 +203,10 @@ export class NotasCreditoService {
     const item = await manager.getRepository(InventarioItem).findOneByOrFail({ id: linea.item!.id });
     const salidas = await movRepo.find({
       where: { facturaId: factura.id, tipo: TipoMovimiento.VENTA_FACTURA, item: { id: item.id } },
-      relations: { lote: true },
+      relations: { lote: true, ubicacion: true },
       order: { creadoEn: 'DESC' },
     });
+    const principal = await this.ubicaciones.resolver(null, manager);
     const devoluciones = await movRepo.find({
       where: { facturaId: factura.id, tipo: TipoMovimiento.DEVOLUCION_VENTA, item: { id: item.id } },
       relations: { lote: true },
@@ -224,10 +227,17 @@ export class NotasCreditoService {
       const tomar = Math.min(pendiente, vendido - previo);
       if (tomar <= 0) continue;
 
+      // Vuelve a la ubicación desde la que salió la venta.
+      const ubicacion = salida.ubicacion ?? principal;
+      await this.ubicaciones.aplicar(manager, item.id, ubicacion.id, tomar, {
+        nombreItem: item.nombre,
+        nombreUbicacion: ubicacion.nombre,
+      });
       await movRepo.save(
         movRepo.create({
           item,
           lote: salida.lote,
+          ubicacion,
           tipo: TipoMovimiento.DEVOLUCION_VENTA,
           cantidad: tomar,
           costoUnitario: salida.costoUnitario,

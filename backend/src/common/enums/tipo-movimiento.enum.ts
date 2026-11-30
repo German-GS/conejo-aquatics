@@ -12,4 +12,6 @@ export enum TipoMovimiento {
   VENTA_WEB = 'venta_web',
   VENTA_FACTURA = 'venta_factura', // salida generada al crear una factura
   DEVOLUCION_VENTA = 'devolucion_venta',
+  TRASLADO = 'traslado', // mueve existencias de una ubicación a otra (dos movimientos)
+  VENTA_CONSIGNACION = 'venta_consignacion', // lo vende un acuario en consignación (lo factura el acuario)
 }

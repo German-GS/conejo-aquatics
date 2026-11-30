@@ -41,6 +41,14 @@ export class Pago {
   @Column({ type: 'varchar', length: 80, nullable: true })
   referencia: string | null;
 
+  // Comprobante de pago (foto o PDF): nombre del archivo en el almacenamiento privado
+  // (carpeta «comprobantes») y su tipo. Se sirve solo con sesión, nunca por URL pública.
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  comprobante: string | null;
+
+  @Column({ type: 'varchar', length: 40, name: 'comprobante_tipo', nullable: true })
+  comprobanteTipo: string | null;
+
   @Column({ type: 'boolean', default: false })
   anulado: boolean;
 

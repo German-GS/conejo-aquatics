@@ -1,4 +1,4 @@
-import { IsEnum, IsInt } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsUUID } from 'class-validator';
 
 export enum MotivoAjuste {
   MERMA = 'merma',
@@ -13,4 +13,9 @@ export class AjustarStockDto {
 
   @IsEnum(MotivoAjuste)
   motivo: MotivoAjuste;
+
+  // Ubicación donde se hizo el conteo o donde ocurrió la merma. Null = principal.
+  @IsOptional()
+  @IsUUID()
+  ubicacionId?: string;
 }

@@ -29,6 +29,12 @@ export const CATALOGO_CUENTAS_BASE: {
     naturaleza: NaturalezaCuenta.DEUDORA,
   },
   {
+    codigo: '1210',
+    nombre: 'Cuentas por cobrar a acuarios en consignación',
+    tipo: TipoCuenta.ACTIVO,
+    naturaleza: NaturalezaCuenta.DEUDORA,
+  },
+  {
     codigo: '1300',
     nombre: 'Inventario de mercancía general',
     tipo: TipoCuenta.ACTIVO,
@@ -103,6 +109,12 @@ export const CATALOGO_CUENTAS_BASE: {
   {
     codigo: '5400',
     nombre: 'Gastos de operación',
+    tipo: TipoCuenta.GASTO,
+    naturaleza: NaturalezaCuenta.DEUDORA,
+  },
+  {
+    codigo: '5500',
+    nombre: 'Comisiones de consignación',
     tipo: TipoCuenta.GASTO,
     naturaleza: NaturalezaCuenta.DEUDORA,
   },

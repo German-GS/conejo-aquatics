@@ -16,11 +16,14 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones, redondear } from "@/lib/format";
+import { SelectorUbicacion } from "@/components/inventario/SelectorUbicacion";
+import { principalDe, useUbicaciones } from "@/lib/ubicaciones";
 import type { Cliente } from "@/lib/clientes";
 import type { InventarioItem } from "@/lib/inventario";
 import {
   METODOS_PAGO,
   METODO_PAGO_LABELS,
+  numeroFactura,
   type CondicionPago,
   type Factura,
   type MetodoPago,
@@ -28,6 +31,7 @@ import {
   type TipoVenta,
 } from "@/lib/facturas";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
+import { ComprobanteCampo } from "@/components/pagos/ComprobanteCampo";
 import { inputBase } from "@/lib/estilos";
 
 const PLAZOS_CREDITO = [8, 15, 30, 45, 60];
@@ -52,7 +56,6 @@ type LineaForm = {
   precioDetalle: number;
   precioMayoreo: number;
   costo: number;
-  stock: number;
   descuento: Descuento;
   // Promoción al por mayor del producto («lleve N, regalan M»), si la tiene.
   promoLleve: number | null;
@@ -65,6 +68,8 @@ type PagoForm = {
   monto: number;
   referencia: string;
   recibido: number | null;
+  // Foto o PDF del comprobante (transferencia, SINPE, tarjeta…): se sube al crear la factura.
+  comprobante: File | null;
 };
 
 const precioSegun = (tipo: TipoVenta, l: Pick<LineaForm, "precioDetalle" | "precioMayoreo">) =>
@@ -141,12 +146,14 @@ export function NuevaFacturaModal({
   // Pagos de contado: por defecto uno solo, en efectivo, por el total.
   const clavePago = useRef(1);
   const [pagos, setPagos] = useState<PagoForm[]>([
-    { clave: 0, metodo: "efectivo", monto: 0, referencia: "", recibido: null },
+    { clave: 0, metodo: "efectivo", monto: 0, referencia: "", recibido: null, comprobante: null },
   ]);
   const pagoEditado = useRef(false);
 
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  // La factura ya se emitió pero algún comprobante no subió: se avisa y se sale con «Continuar».
+  const [facturaCreada, setFacturaCreada] = useState<Factura | null>(null);
   const [clienteNuevoAbierto, setClienteNuevoAbierto] = useState(false);
 
   // Buscador de productos
@@ -157,6 +164,21 @@ export function NuevaFacturaModal({
 
   // Selector de cliente
   const [clienteAbierto, setClienteAbierto] = useState(false);
+  // De qué ubicación sale la mercancía (por defecto, el local principal) y cuánto hay allí.
+  const { ubicaciones } = useUbicaciones();
+  const [ubicacionElegida, setUbicacionElegida] = useState("");
+  const ubicacionId = ubicacionElegida || principalDe(ubicaciones ?? null)?.id || "";
+  const [stockEnUbicacion, setStockEnUbicacion] = useState<Map<string, number>>(new Map());
+  const stockDe = (itemId: string) => stockEnUbicacion.get(itemId) ?? 0;
+  const nombreUbicacionElegida = ubicaciones?.find((u) => u.id === ubicacionId)?.nombre ?? "la ubicación";
+
+  useEffect(() => {
+    if (!ubicacionId) return;
+    api
+      .get<{ itemId: string; cantidad: number }[]>(`/inventario/ubicaciones/${ubicacionId}/stock`)
+      .then((filas) => setStockEnUbicacion(new Map(filas.map((f) => [f.itemId, f.cantidad]))))
+      .catch(() => setStockEnUbicacion(new Map()));
+  }, [ubicacionId]);
   const [busquedaCliente, setBusquedaCliente] = useState("");
   const clienteRef = useRef<HTMLDivElement>(null);
 
@@ -242,7 +264,7 @@ export function NuevaFacturaModal({
   }, [items, busqueda]);
 
   function agregarProducto(item: InventarioItem) {
-    if (item.stock <= 0) return;
+    if (stockDe(item.id) <= 0) return;
     setLineas((prev) => {
       const existe = prev.find((l) => l.itemId === item.id);
       if (existe) {
@@ -258,7 +280,6 @@ export function NuevaFacturaModal({
           precioDetalle: Number(item.precioDetalle),
           precioMayoreo: Number(item.precioMayoreo),
           costo: Number(item.costoUnitario ?? 0),
-          stock: item.stock,
           descuento: SIN_DESCUENTO,
           promoLleve: item.promoLleve,
           promoRegalo: item.promoRegalo,
@@ -353,13 +374,13 @@ export function NuevaFacturaModal({
       if (restante === 0 && prev.length === 1) {
         const mitad = redondear(prev[0].monto / 2);
         return [
-          { ...prev[0], monto: redondear(prev[0].monto - mitad), recibido: null },
-          { clave: clavePago.current++, metodo: "tarjeta", monto: mitad, referencia: "", recibido: null },
+          { ...prev[0], monto: redondear(prev[0].monto - mitad), recibido: null, comprobante: null },
+          { clave: clavePago.current++, metodo: "tarjeta", monto: mitad, referencia: "", recibido: null, comprobante: null },
         ];
       }
       return [
         ...prev,
-        { clave: clavePago.current++, metodo: "tarjeta", monto: restante, referencia: "", recibido: null },
+        { clave: clavePago.current++, metodo: "tarjeta", monto: restante, referencia: "", recibido: null, comprobante: null },
       ];
     });
   }
@@ -382,10 +403,10 @@ export function NuevaFacturaModal({
     if (lineas.some((l) => l.cantidad < 1 || !Number.isInteger(l.cantidad))) {
       return setError("Las cantidades tienen que ser números enteros de 1 en adelante.");
     }
-    const sinStock = lineas.find((l) => l.cantidad + bonificadas(l) > l.stock);
+    const sinStock = lineas.find((l) => l.cantidad + bonificadas(l) > stockDe(l.itemId));
     if (sinStock) {
       return setError(
-        `«${sinStock.nombre}»: solo hay ${sinStock.stock} en stock (pedido: ${sinStock.cantidad + bonificadas(sinStock)}${bonificadas(sinStock) ? ", con la bonificación" : ""}).`,
+        `«${sinStock.nombre}»: solo hay ${stockDe(sinStock.itemId)} en ${nombreUbicacionElegida} (pedido: ${sinStock.cantidad + bonificadas(sinStock)}${bonificadas(sinStock) ? ", con la bonificación" : ""}).`,
       );
     }
     if (calculo.total <= 0) return setError("El total de la factura tiene que ser mayor a cero.");
@@ -417,6 +438,7 @@ export function NuevaFacturaModal({
       const factura = await api.post<Factura>("/facturas", {
         clienteId,
         tipoVenta,
+        ubicacionId,
         condicionPago: condicion,
         ...(condicion === "credito"
           ? { diasCredito }
@@ -438,6 +460,25 @@ export function NuevaFacturaModal({
           ...(calculo.filas[i].desc > 0 && { descuento: calculo.filas[i].desc }),
         })),
       });
+      // Los comprobantes se suben cuando los pagos ya existen (así quedan ligados a su pago y su factura).
+      // El servidor devuelve los pagos en el mismo orden en que se escribieron.
+      const sinSubir: string[] = [];
+      for (const [i, p] of pagos.entries()) {
+        const creado = factura.pagos?.[i];
+        if (!p.comprobante || p.metodo === "efectivo" || !creado) continue;
+        try {
+          await api.upload(`/pagos/${creado.id}/comprobante`, p.comprobante);
+        } catch (err) {
+          sinSubir.push(`${METODO_PAGO_LABELS[p.metodo]} ${formatColones(p.monto)}${err instanceof ApiError ? ` (${err.message})` : ""}`);
+        }
+      }
+      if (sinSubir.length > 0) {
+        setFacturaCreada(factura);
+        setError(
+          `La factura ${numeroFactura(factura.numeroConsecutivo)} ya quedó emitida, pero no se pudo subir el comprobante de: ${sinSubir.join("; ")}. Podés adjuntarlo después desde el detalle de la factura.`,
+        );
+        return;
+      }
       onCreated(factura);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo crear la factura.");
@@ -445,6 +486,8 @@ export function NuevaFacturaModal({
       setGuardando(false);
     }
   }
+
+  const cerrar = () => (facturaCreada ? onCreated(facturaCreada) : onClose());
 
   const puedeEnviar =
     !guardando && !!clienteId && !!tipoVenta && lineas.length > 0 && !excedeLimite && !bloqueadoPorCosto;
@@ -454,7 +497,7 @@ export function NuevaFacturaModal({
       <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-abyss-900/5 px-5 py-4 sm:px-6">
           <h2 className="font-display text-lg font-bold text-abyss-900">Nueva factura de venta</h2>
-          <button onClick={onClose} className="rounded-full p-1.5 text-abyss-900/40 hover:bg-mist-100">
+          <button onClick={cerrar} className="rounded-full p-1.5 text-abyss-900/40 hover:bg-mist-100">
             <X className="h-[18px] w-[18px]" />
           </button>
         </div>
@@ -676,6 +719,11 @@ export function NuevaFacturaModal({
 
           {/* ---- Productos ---- */}
           <div className={!tipoVenta ? "opacity-40" : ""}>
+            {ubicaciones && (
+              <div className="mb-4 max-w-xs">
+                <SelectorUbicacion etiqueta="Sale desde" ubicaciones={ubicaciones} value={ubicacionId} onChange={setUbicacionElegida} />
+              </div>
+            )}
             <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
               Productos
               {tipoVenta && (
@@ -711,7 +759,7 @@ export function NuevaFacturaModal({
                       <button
                         key={i.id}
                         type="button"
-                        disabled={i.stock <= 0}
+                        disabled={stockDe(i.id) <= 0}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => agregarProducto(i)}
                         onMouseEnter={() => setResaltado(idx)}
@@ -723,7 +771,7 @@ export function NuevaFacturaModal({
                           <span className="block truncate font-medium text-abyss-900">{i.nombre}</span>
                           <span className="block text-xs text-abyss-900/45">
                             {i.codigo ? `${i.codigo} · ` : ""}
-                            {i.stock <= 0 ? "sin stock" : `stock: ${i.stock}`}
+                            {stockDe(i.id) <= 0 ? "sin stock aquí" : `stock aquí: ${stockDe(i.id)}`}
                           </span>
                         </span>
                         <span className="shrink-0 font-semibold text-abyss-900">{formatColones(precio)}</span>
@@ -761,15 +809,16 @@ export function NuevaFacturaModal({
                     {lineas.map((l, i) => {
                       const f = calculo.filas[i];
                       const bono = bonificadas(l);
-                      const sinStock = l.cantidad + bono > l.stock;
+                      const disponible = stockDe(l.itemId);
+                      const sinStock = l.cantidad + bono > disponible;
                       return (
                         <tr key={l.itemId} className="align-top">
                           <td className="px-3.5 py-2.5 font-medium text-abyss-900">
                             {l.nombre}
                             <span className="block text-xs font-normal text-abyss-900/40">
-                              {l.codigo ? `${l.codigo} · ` : ""}stock: {l.stock}
+                              {l.codigo ? `${l.codigo} · ` : ""}stock aquí: {disponible}
                             </span>
-                            {sinStock && <span className="block text-xs font-semibold text-red-600">Solo hay {l.stock} en stock</span>}
+                            {sinStock && <span className="block text-xs font-semibold text-red-600">Solo hay {disponible} aquí</span>}
                             {tipoVenta === "mayoreo" && l.promoLleve && l.promoRegalo ? (
                               <span
                                 className={`mt-0.5 flex items-center gap-1 text-xs font-semibold ${
@@ -928,6 +977,7 @@ export function NuevaFacturaModal({
                                   actualizarPago(p.clave, {
                                     metodo: e.target.value as MetodoPago,
                                     ...(e.target.value !== "efectivo" && { recibido: null }),
+                                    ...(e.target.value === "efectivo" && { comprobante: null }),
                                   })
                                 }
                                 className={`${inputBase} w-full appearance-none bg-white py-2 pr-8`}
@@ -977,13 +1027,20 @@ export function NuevaFacturaModal({
                               )}
                             </div>
                           ) : (
-                            <input
-                              value={p.referencia}
-                              onChange={(e) => actualizarPago(p.clave, { referencia: e.target.value })}
-                              maxLength={80}
-                              placeholder="Referencia (N.° de transferencia, SINPE…)"
-                              className="w-full rounded-lg border border-abyss-900/10 px-2.5 py-1.5 text-xs"
-                            />
+                            <div className="space-y-2">
+                              <input
+                                value={p.referencia}
+                                onChange={(e) => actualizarPago(p.clave, { referencia: e.target.value })}
+                                maxLength={80}
+                                placeholder="Referencia (N.° de transferencia, SINPE…)"
+                                className="w-full rounded-lg border border-abyss-900/10 px-2.5 py-1.5 text-xs"
+                              />
+                              <ComprobanteCampo
+                                etiqueta="Comprobante (opcional)"
+                                archivo={p.comprobante}
+                                onChange={(f) => actualizarPago(p.clave, { comprobante: f })}
+                              />
+                            </div>
                           )}
                         </div>
                       );
@@ -1025,18 +1082,18 @@ export function NuevaFacturaModal({
           </p>
           <div className="ml-auto flex items-center gap-3">
             <button
-              onClick={onClose}
+              onClick={cerrar}
               className="rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100"
             >
               Cancelar
             </button>
             <button
-              onClick={handleSubmit}
-              disabled={!puedeEnviar}
+              onClick={facturaCreada ? () => onCreated(facturaCreada) : handleSubmit}
+              disabled={facturaCreada ? false : !puedeEnviar}
               className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20 disabled:opacity-60"
             >
               {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
-              Crear factura
+              {facturaCreada ? "Continuar" : "Crear factura"}
             </button>
           </div>
         </div>

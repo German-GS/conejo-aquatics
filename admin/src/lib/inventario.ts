@@ -100,6 +100,7 @@ export const TIPO_MOVIMIENTO_LABELS: Record<string, string> = {
   venta_web: "Venta en línea",
   venta_factura: "Venta (factura)",
   devolucion_venta: "Devolución",
+  traslado: "Traslado",
 };
 
 export type MovimientoInventario = {
@@ -108,6 +109,7 @@ export type MovimientoInventario = {
   cantidad: number;
   costoUnitario: string | null;
   lote: { numeroLote: string } | null;
+  ubicacion: { nombre: string } | null;
   creadoPor: { nombre: string } | null;
   creadoEn: string;
 };

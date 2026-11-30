@@ -33,6 +33,8 @@ import { IngresarLoteModal } from "./IngresarLoteModal";
 import { MortalidadModal } from "./MortalidadModal";
 import { IngresoStockModal } from "./IngresoStockModal";
 import { AjusteStockModal } from "./AjusteStockModal";
+import { TrasladoModal } from "./TrasladoModal";
+import { useUbicaciones, TIPO_UBICACION_LABELS, type ExistenciaUbicacion } from "@/lib/ubicaciones";
 
 const ESTADO_BADGE: Record<string, string> = {
   cuarentena: "bg-amber-50 text-amber-600",
@@ -61,6 +63,9 @@ export function DetalleItemDrawer({
   const [modalLote, setModalLote] = useState(false);
   const [modalIngreso, setModalIngreso] = useState(false);
   const [modalAjuste, setModalAjuste] = useState(false);
+  const [modalTraslado, setModalTraslado] = useState(false);
+  const [existencias, setExistencias] = useState<ExistenciaUbicacion[]>([]);
+  const { ubicaciones } = useUbicaciones();
   const [loteMortalidad, setLoteMortalidad] = useState<Lote | null>(null);
   const [accionEnCurso, setAccionEnCurso] = useState<string | null>(null);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
@@ -71,12 +76,14 @@ export function DetalleItemDrawer({
 
   async function cargarTodo() {
     try {
-      const [itemFresco, movs] = await Promise.all([
+      const [itemFresco, movs, ubicados] = await Promise.all([
         api.get<InventarioItem>(`/inventario/${item.id}`),
         api.get<MovimientoInventario[]>(`/inventario/${item.id}/movimientos`),
+        api.get<ExistenciaUbicacion[]>(`/inventario/${item.id}/existencias`),
       ]);
       setItemActual(itemFresco);
       setMovimientos(movs);
+      setExistencias(ubicados);
       if (esAnimal) {
         setLotes(await api.get<Lote[]>(`/inventario/${item.id}/lotes`));
       }
@@ -417,6 +424,27 @@ export function DetalleItemDrawer({
               <p className="text-xs text-abyss-900/45">
                 Mercancía general — sin lotes ni cuarentena.
               </p>
+              {existencias.length > 0 && (
+                <ul className="mt-3 divide-y divide-abyss-900/5 rounded-xl border border-abyss-900/10">
+                  {existencias.map((x) => (
+                    <li key={x.ubicacionId} className="flex items-center justify-between px-3.5 py-2 text-sm">
+                      <span className="text-abyss-900/75">
+                        {x.nombre}
+                        <span className="ml-2 text-xs text-abyss-900/45">{TIPO_UBICACION_LABELS[x.tipo]}</span>
+                      </span>
+                      <span className="font-semibold text-abyss-900">{x.cantidad}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {puedeEditar && existencias.some((x) => x.cantidad > 0) && (
+                <button
+                  onClick={() => setModalTraslado(true)}
+                  className="mt-3 flex items-center gap-1.5 rounded-lg bg-mist-50 px-2.5 py-1.5 text-xs font-semibold text-ocean-700 hover:bg-mist-100"
+                >
+                  Trasladar entre ubicaciones
+                </button>
+              )}
             </div>
           )}
 
@@ -439,6 +467,9 @@ export function DetalleItemDrawer({
                         {TIPO_MOVIMIENTO_LABELS[m.tipo] ?? m.tipo}
                         {m.lote && (
                           <span className="text-abyss-900/40"> · {m.lote.numeroLote}</span>
+                        )}
+                        {m.ubicacion && (
+                          <span className="text-abyss-900/40"> · {m.ubicacion.nombre}</span>
                         )}
                       </p>
                       <p className="text-xs text-abyss-900/40">
@@ -479,6 +510,19 @@ export function DetalleItemDrawer({
           onClose={() => setModalIngreso(false)}
           onSaved={() => {
             setModalIngreso(false);
+            refrescar();
+          }}
+        />
+      )}
+
+      {modalTraslado && ubicaciones && (
+        <TrasladoModal
+          itemId={item.id}
+          itemNombre={itemActual.nombre}
+          ubicaciones={ubicaciones}
+          onClose={() => setModalTraslado(false)}
+          onSaved={() => {
+            setModalTraslado(false);
             refrescar();
           }}
         />

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Loader2, PackagePlus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/Modal";
+import { SelectorUbicacion } from "./SelectorUbicacion";
+import { principalDe, useUbicaciones } from "@/lib/ubicaciones";
 
 export function IngresoStockModal({
   itemId,
@@ -16,6 +18,9 @@ export function IngresoStockModal({
   const [costoUnitario, setCostoUnitario] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { ubicaciones, error: errorUbicaciones } = useUbicaciones();
+  const [ubicacionElegida, setUbicacionElegida] = useState("");
+  const ubicacionId = ubicacionElegida || principalDe(ubicaciones ?? null)?.id || "";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -25,6 +30,7 @@ export function IngresoStockModal({
       await api.post(`/inventario/${itemId}/ingreso`, {
         cantidad: Number(cantidad),
         costoUnitario: Number(costoUnitario),
+        ubicacionId,
       });
       onSaved();
     } catch (err) {
@@ -37,6 +43,10 @@ export function IngresoStockModal({
   return (
     <Modal titulo="Ingresar stock" icono={<PackagePlus className="h-4 w-4" />} ancho="sm" capa={60} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {ubicaciones && (
+          <SelectorUbicacion etiqueta="Entra a" ubicaciones={ubicaciones} value={ubicacionId} onChange={setUbicacionElegida} />
+        )}
+        {errorUbicaciones && <p className="text-sm text-red-600">{errorUbicaciones}</p>}
         <div>
           <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
             Cantidad que ingresa

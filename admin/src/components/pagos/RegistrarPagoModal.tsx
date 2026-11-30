@@ -11,6 +11,7 @@ import {
   type MetodoPago,
 } from "@/lib/facturas";
 import { inputClase } from "@/lib/estilos";
+import { ComprobanteCampo } from "@/components/pagos/ComprobanteCampo";
 
 export function RegistrarPagoModal({
   factura,
@@ -29,6 +30,9 @@ export function RegistrarPagoModal({
   const [fecha, setFecha] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" }));
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [comprobante, setComprobante] = useState<File | null>(null);
+  // El pago ya quedó registrado pero el comprobante no subió: se avisa y se cierra con «Listo».
+  const [registrado, setRegistrado] = useState(false);
 
   const montoValido = Number.isFinite(monto) && monto > 0 && monto <= factura.saldo + 0.001;
   const quedaPendiente = Math.round((factura.saldo - monto) * 100) / 100;
@@ -40,8 +44,9 @@ export function RegistrarPagoModal({
     }
     setError(null);
     setGuardando(true);
+    let pagoId: string | null = null;
     try {
-      await api.post("/pagos", {
+      const pago = await api.post<{ id: string }>("/pagos", {
         facturaId: factura.id,
         monto,
         metodo,
@@ -49,9 +54,19 @@ export function RegistrarPagoModal({
         // Solo las ventas históricas llevan la fecha real del abono.
         fecha: factura.historica ? fecha : undefined,
       });
+      pagoId = pago.id;
+      if (comprobante) await api.upload(`/pagos/${pago.id}/comprobante`, comprobante);
       onSaved();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo registrar el pago.");
+      const mensaje = err instanceof ApiError ? err.message : null;
+      if (pagoId) {
+        setRegistrado(true);
+        setError(
+          `El pago ya quedó registrado, pero el comprobante no se pudo subir${mensaje ? ` (${mensaje})` : ""}. Podés adjuntarlo después desde la factura.`,
+        );
+      } else {
+        setError(mensaje ?? "No se pudo registrar el pago.");
+      }
     } finally {
       setGuardando(false);
     }
@@ -158,6 +173,8 @@ export function RegistrarPagoModal({
             </div>
           </div>
 
+          <ComprobanteCampo archivo={comprobante} onChange={setComprobante} />
+
           {factura.historica && (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">Fecha del abono</label>
@@ -181,12 +198,12 @@ export function RegistrarPagoModal({
             Cancelar
           </button>
           <button
-            onClick={guardar}
-            disabled={guardando || !montoValido}
+            onClick={registrado ? onSaved : guardar}
+            disabled={guardando || (!registrado && !montoValido)}
             className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20 disabled:opacity-60"
           >
             {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
-            Registrar pago
+            {registrado ? "Listo" : "Registrar pago"}
           </button>
         </div>
       </div>
