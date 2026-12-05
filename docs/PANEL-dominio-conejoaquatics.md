@@ -36,3 +36,20 @@ Fecha: 5 dic 2026. Escrito desde el proyecto Aquatics, que no puede tocar `publi
 - `www.conejoaquatics.com`: agregar en Firebase con redirección a `conejoaquatics.com`.
 - El CSP de `firebase.json` (`connect-src`) ya permite el backend de Aquatics; replicarlo en el sitio nuevo.
 - Revisar con prueba real: login del admin, entrega/envío con firma, PDFs, catálogo en PDF (usa `CATALOGO_SITIO_URL`).
+
+---
+## Especificación exacta (5 dic 2026, ya desplegado a mano; falta que el Panel lo publique solo)
+
+Objetivo: que Panel → Actualizaciones siga programando/aplicando Aquatics como siempre, pero hacia el sitio propio, sin tocar el hosting compartido `conejo-motors` (así aplicar Aquatics ya no publica una versión nueva del sitio de Motors/Blanco/Panel).
+
+Lo que existe hoy, hecho a mano:
+- Hosting: sitio `conejo-aquatics` del proyecto `conejo-motors` (dominio `conejoaquatics.com`). Contenido: `public/admin/**` (admin compilado con `VITE_BASE=/admin/`) y rewrite `**` → Cloud Run `conejo-aquatics-web` (región `us-central1`). Reglas: `/admin/**` → `/admin/index.html`; cache `no-cache` en `/admin/**` e `immutable` en `/admin/assets/**`.
+- Cloud Run `conejo-aquatics-web` en el proyecto **`conejo-motors`** (imagen `us-central1-docker.pkg.dev/conejo-motors/cloud-run-source-deploy/conejo-aquatics-web`), puerto 3000, sin autenticación. Se construye con `NEXT_PUBLIC_API_URL=https://conejo-aquatics-backend-10350174022.us-central1.run.app`, `NEXT_PUBLIC_ADMIN_URL=https://conejoaquatics.com/admin`, `NEXT_PUBLIC_BASE_PATH=` (vacío).
+- Backend sigue siendo `conejo-aquatics-backend` en `conejo-aquatics-app` (sin cambios de carril). Su Cloud Run ya tiene `CORS_ORIGINS` con el dominio nuevo y `PUBLIC_WEB_URL`/`CATALOGO_SITIO_URL=https://conejoaquatics.com`; activar una imagen nueva conserva esas variables.
+
+Qué debe cambiar en el Panel / publicar.sh:
+1. `actualizaciones.service.ts`: carril `aquatics` → hosting en el sitio `conejo-aquatics` (hoy `'/ac/admin/'` del sitio `conejo-motors`) y compilar el admin con `VITE_BASE=/admin/` a una carpeta aparte (NO sobre `admin/dist`, que `frontend/deploy.sh` copia para Motors/Blanco/Panel).
+2. Carril `aquatics-web` → proyecto `conejo-motors`, servicio `conejo-aquatics-web`, compilando con las tres variables de arriba (el Dockerfile las toma de `.env.production`; no hay ARG).
+3. La cuenta de servicio del portal necesita en `conejo-motors`: actualizar Cloud Run `conejo-aquatics-web`, leer Artifact Registry y publicar en el sitio de hosting `conejo-aquatics` (hoy solo tiene lo del sitio `conejo-motors`).
+4. Entrada desde el Panel: `app/src/config.ts` (`VITE_URL_AQUATICS`, hoy `/ac/admin/ingreso`) debe apuntar a `https://conejoaquatics.com/admin/ingreso`; ojo que `inactividad.ts` compara orígenes, hoy solo reconoce el mismo origen del Panel.
+5. Al terminar, dejar de publicar `/ac/admin` en el hosting compartido y poner la redirección `/ac/**` → `https://conejoaquatics.com/...` (ya hay enlaces enviados).
