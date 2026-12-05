@@ -1,9 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ipDe } from '../actividad/actividad.service.js';
 import { ClientesService } from './clientes.service.js';
-import { RegistroClienteDto } from './dto/registro-cliente.dto.js';
 import { LoginClienteDto } from './dto/login-cliente.dto.js';
 import { ActualizarClienteDto } from './dto/actualizar-cliente.dto.js';
 import { CrearClienteDto } from './dto/crear-cliente.dto.js';
@@ -25,9 +24,10 @@ import { Permiso } from '../common/enums/permiso.enum.js';
 export class ClientesController {
   constructor(private readonly clientesService: ClientesService) {}
 
+  // Las cuentas las crea Conejo desde el panel (POST /clientes): ya no hay autorregistro desde la tienda.
   @Post('registro')
-  registrar(@Body() dto: RegistroClienteDto) {
-    return this.clientesService.registrar(dto);
+  registro(): never {
+    throw new ForbiddenException('Las cuentas las crea Conejo desde el panel.');
   }
 
   @Post('login')

@@ -7,6 +7,9 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.16.2 — 5 dic 2026 — Sin autorregistro de clientes
+- La ruta pública `POST /clientes/registro` queda bloqueada: ya nadie puede crear una cuenta desde la tienda. Las cuentas las crea Conejo desde el panel (Clientes → crear), que sigue funcionando igual. Ingreso con cuenta ya existente, sin cambios.
+
 ## Sin publicar — preparación del dominio conejoaquatics.com
 - El `basePath` del sitio público (`NEXT_PUBLIC_BASE_PATH`) y la base del admin (`VITE_BASE`) ahora se pueden cambiar al compilar; sin las variables todo queda igual que hoy (`/ac` y `/ac/admin/`). Instrucciones para el Panel en `docs/PANEL-dominio-conejoaquatics.md`.
 

@@ -14,7 +14,6 @@ import { ActividadService, diferencias } from '../actividad/actividad.service.js
 import * as bcrypt from 'bcrypt';
 import { Cliente } from './cliente.entity.js';
 import { TipoCliente } from '../common/enums/tipo-cliente.enum.js';
-import type { RegistroClienteDto } from './dto/registro-cliente.dto.js';
 import type { ActualizarClienteDto } from './dto/actualizar-cliente.dto.js';
 import type { CrearClienteDto } from './dto/crear-cliente.dto.js';
 import type { ClienteJwtPayload } from './cliente-jwt-payload.interface.js';
@@ -51,34 +50,6 @@ export class ClientesService implements OnModuleInit {
     } catch (err) {
       this.logger.error(`No se pudo crear el cliente de mostrador: ${(err as Error).message}`);
     }
-  }
-
-  async registrar(dto: RegistroClienteDto) {
-    const existente = await this.clienteRepo.findOneBy({ email: dto.email });
-    if (existente) {
-      throw new ConflictException('Ya existe una cuenta con ese correo.');
-    }
-
-    const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
-    const cliente = this.clienteRepo.create({
-      nombre: dto.nombre,
-      email: dto.email,
-      passwordHash,
-      // Todo el mundo arranca como Detalle — pasar a Mayorista no es
-      // autoservicio todavía (ver nota en tipo-cliente.enum.ts).
-    });
-    const guardado = await this.clienteRepo.save(cliente);
-    await this.actividad.registrar({
-      usuarioId: null,
-      actorNombre: `${guardado.nombre} (cliente en la tienda)`,
-      area: 'clientes',
-      accion: 'cliente_crear',
-      entidadTipo: 'cliente',
-      entidadId: guardado.id,
-      entidadNombre: guardado.nombre,
-      descripcion: `Se registró desde la tienda en línea: «${guardado.nombre}» (${guardado.email}).`,
-    });
-    return this.emitirSesion(guardado);
   }
 
   private async registrarFallo(
