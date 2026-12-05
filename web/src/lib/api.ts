@@ -81,10 +81,20 @@ export type Disponibilidad = { itemId: string; disponible: number };
 
 export type PedidoCreado = { id: string; numero: number; total: string };
 
+export type EtapaPedidoPublica =
+  | "recibido"
+  | "preparacion"
+  | "listo_envio"
+  | "en_camino"
+  | "enviado"
+  | "confirmado"
+  | "cancelado";
+
 export type PedidoPublico = {
   id: string;
   numero: number;
   estado: "pendiente" | "listo" | "entregado" | "cancelado";
+  etapa: EtapaPedidoPublica | null;
   total: string;
   creadoEn: string;
   ubicacion: { nombre: string; direccion: string | null };

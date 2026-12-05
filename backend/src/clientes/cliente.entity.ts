@@ -43,6 +43,11 @@ export class Cliente {
   @Column({ type: 'boolean', default: true })
   activo: boolean;
 
+  // Solo para mayoristas: habilita tener un acuario en consignación. Es una autorización
+  // manual (no todos los mayoristas la tienen).
+  @Column({ type: 'boolean', name: 'consignacion_habilitada', default: false })
+  consignacionHabilitada: boolean;
+
   @CreateDateColumn({ name: 'creado_en' })
   creadoEn: Date;
 }

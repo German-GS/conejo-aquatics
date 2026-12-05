@@ -34,6 +34,13 @@ import { ConsignacionModule } from './consignacion/consignacion.module.js';
 import { PedidoWeb } from './pedidos/pedido-web.entity.js';
 import { PedidoWebLinea } from './pedidos/pedido-web-linea.entity.js';
 import { PedidosModule } from './pedidos/pedidos.module.js';
+import { AcuarioPortalModule } from './acuario-portal/acuario-portal.module.js';
+import { SeguimientoModule } from './seguimiento/seguimiento.module.js';
+import { EnviosModule } from './envios/envios.module.js';
+import { EnvioProducto } from './envios/envio-producto.entity.js';
+import { SeguimientoEvento } from './seguimiento/seguimiento-evento.entity.js';
+import { EnlaceAcuario } from './acuario-portal/enlace-acuario.entity.js';
+import { SolicitudAcuario, SolicitudAcuarioLinea } from './acuario-portal/solicitud-acuario.entity.js';
 import { Categoria } from './catalogo/categoria.entity.js';
 import { Cliente } from './clientes/cliente.entity.js';
 import { CuentaContable } from './contabilidad/cuenta-contable.entity.js';
@@ -75,6 +82,11 @@ import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
           VentaConsignacion,
           PedidoWeb,
           PedidoWebLinea,
+          EnlaceAcuario,
+          EnvioProducto,
+          SolicitudAcuario,
+          SolicitudAcuarioLinea,
+          SeguimientoEvento,
           Categoria,
           Cliente,
           CuentaContable,
@@ -100,6 +112,9 @@ import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
     InventarioModule,
     ConsignacionModule,
     PedidosModule,
+    AcuarioPortalModule,
+    SeguimientoModule,
+    EnviosModule,
     CatalogoModule,
     PublicoModule,
     ClientesModule,

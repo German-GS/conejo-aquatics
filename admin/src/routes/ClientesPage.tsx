@@ -28,7 +28,7 @@ export default function ClientesPage() {
     cargar();
   }, []);
 
-  async function actualizar(cliente: Cliente, cambios: Partial<Pick<Cliente, "activo" | "tipoCliente">>) {
+  async function actualizar(cliente: Cliente, cambios: Partial<Pick<Cliente, "activo" | "tipoCliente" | "consignacionHabilitada">>) {
     setPendiente(cliente.id);
     setError(null);
     try {
@@ -60,7 +60,7 @@ export default function ClientesPage() {
           <h1 className="font-display text-2xl font-bold text-abyss-900">Clientes</h1>
           <p className="mt-1 text-sm text-abyss-900/55">
             Clientes de la tienda y de facturación — activalos/desactivalos y aprobá el paso
-            a mayorista
+            a mayorista y quién puede tener consignación
             {clientes && `. ${clientes.length} en total, ${mayoristasCount} mayoristas`}.
           </p>
         </div>
@@ -89,11 +89,12 @@ export default function ClientesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-abyss-900/5 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-abyss-900/5 bg-mist-50/60 text-xs font-semibold uppercase tracking-wide text-abyss-900/45">
               <tr>
                 <th className="px-5 py-3">Cliente</th>
                 <th className="px-5 py-3">Tipo</th>
+                <th className="px-5 py-3">Consignación</th>
                 <th className="px-5 py-3">Registrado</th>
                 <th className="px-5 py-3">Estado</th>
               </tr>
@@ -143,6 +144,23 @@ export default function ClientesPage() {
                           </option>
                         ))}
                     </select>
+                    )}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    {cliente.tipoCliente === "mayorista" ? (
+                      <div className="flex items-center gap-2">
+                        <Interruptor
+                          activo={cliente.consignacionHabilitada}
+                          disabled={pendiente === cliente.id}
+                          etiqueta={`Consignación de ${cliente.nombre}`}
+                          onClick={() => actualizar(cliente, { consignacionHabilitada: !cliente.consignacionHabilitada })}
+                        />
+                        <span className="text-xs text-abyss-900/45">{cliente.consignacionHabilitada ? "Habilitada" : "No"}</span>
+                      </div>
+                    ) : (
+                      <span title="La consignación es solo para clientes mayoristas." className="text-xs text-abyss-900/30">
+                        —
+                      </span>
                     )}
                   </td>
                   <td className="px-5 py-3.5 text-abyss-900/60">

@@ -2,19 +2,15 @@ import PDFDocument from 'pdfkit';
 import { NotaCredito } from './nota-credito.entity.js';
 import { colonesPdf as colones, fechaLarga as fecha } from '../common/pdf/formato-pdf.js';
 import { numeroFactura as numero } from '../common/util/numero.js';
+import { LOGO_COLOR } from '../common/pdf/logo.js';
 
 // PDF de una nota de crédito (documento interno, no electrónico ante Hacienda).
 // `nota` debe venir con `lineas` y `factura.cliente` (NotasCreditoService.buscar).
 export function generarNotaCreditoPdf(nota: NotaCredito): PDFKit.PDFDocument {
   const doc = new PDFDocument({ size: 'letter', margin: 50 });
 
-  doc
-    .fontSize(20)
-    .fillColor('#0f4c5c')
-    .text('Conejo Aquatics')
-    .fontSize(9)
-    .fillColor('#666')
-    .text('Peces, plantas y equipo para acuario — San José, Costa Rica');
+  doc.image(LOGO_COLOR, 50, 45, { height: 60 });
+  doc.fontSize(9).fillColor('#666').text('Peces, plantas y equipo para acuario — San José, Costa Rica', 50, 110);
 
   doc.moveDown(1.2);
   doc.fontSize(14).fillColor('#000').text(`Nota de crédito N.° ${numero(nota.numeroConsecutivo)}`);

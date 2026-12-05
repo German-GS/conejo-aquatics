@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
+import { generarLiquidacionPdf } from './liquidacion-pdf.js';
 import { ConsignacionService } from './consignacion.service.js';
 import { RegistrarVentaConsignacionDto } from './dto/registrar-venta-consignacion.dto.js';
 import { MontoAcuarioDto } from './dto/monto-acuario.dto.js';
@@ -69,5 +71,29 @@ export class ConsignacionController {
   @RequirePermissions(Permiso.INVENTARIO_EDITAR)
   compensar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.consignacion.compensar(id, usuario.id);
+  }
+
+  // Documento de liquidación del acuario (PDF) para un período. Sin fechas: hasta hoy.
+  @Get('ubicaciones/:id/liquidacion.pdf')
+  @RequirePermissions(Permiso.INVENTARIO_VER)
+  async liquidacionPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('desde') desde: string | undefined,
+    @Query('hasta') hasta: string | undefined,
+    @Res() res: Response,
+  ) {
+    const fechaValida = (f?: string) => f === undefined || /^\d{4}-\d{2}-\d{2}$/.test(f);
+    if (!fechaValida(desde) || !fechaValida(hasta)) {
+      throw new BadRequestException('Las fechas tienen que venir como AAAA-MM-DD.');
+    }
+    const datos = await this.consignacion.datosLiquidacion(id, desde || undefined, hasta || undefined);
+    const doc = generarLiquidacionPdf(datos);
+    const nombre = datos.ubicacion.nombre.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="liquidacion-${nombre}-${datos.hasta}.pdf"`,
+    });
+    doc.pipe(res);
+    doc.end();
   }
 }

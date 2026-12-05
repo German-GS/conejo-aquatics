@@ -62,8 +62,38 @@ export class UbicacionesService implements OnApplicationBootstrap {
     });
   }
 
-  listar(): Promise<Ubicacion[]> {
-    return this.ubicacionRepo.find({ order: { esPrincipal: 'DESC', nombre: 'ASC' } });
+  // Cada ubicación trae el nombre de su cliente (los acuarios en consignación) para mostrarlo.
+  async listar(): Promise<(Ubicacion & { clienteNombre: string | null })[]> {
+    const ubicaciones = await this.ubicacionRepo.find({ order: { esPrincipal: 'DESC', nombre: 'ASC' } });
+    const ids = [...new Set(ubicaciones.map((u) => u.clienteId).filter((id): id is string => !!id))];
+    const nombres = new Map<string, string>(
+      ids.length
+        ? ((await this.dataSource.query(`SELECT id, nombre FROM clientes WHERE id = ANY($1::uuid[])`, [ids])) as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre])
+        : [],
+    );
+    return ubicaciones.map((u) => Object.assign(u, { clienteNombre: u.clienteId ? (nombres.get(u.clienteId) ?? null) : null }));
+  }
+
+  // Mayoristas con consignación habilitada: de entre ellos se elige el dueño de un acuario nuevo.
+  clientesConsignacion(): Promise<{ id: string; nombre: string }[]> {
+    return this.dataSource.query(
+      `SELECT id, nombre FROM clientes
+       WHERE "tipoCliente" = 'mayorista' AND activo = true AND consignacion_habilitada = true
+       ORDER BY nombre ASC`,
+    );
+  }
+
+  // El cliente debe ser mayorista, estar activo y tener la consignación habilitada.
+  private async verificarClienteConsignacion(clienteId: string): Promise<void> {
+    const filas = (await this.dataSource.query(
+      `SELECT nombre, "tipoCliente" AS "tipo", activo, consignacion_habilitada AS "habilitada" FROM clientes WHERE id = $1`,
+      [clienteId],
+    )) as { nombre: string; tipo: string; activo: boolean; habilitada: boolean }[];
+    const c = filas[0];
+    if (!c) throw new BadRequestException('El cliente elegido no existe.');
+    if (c.tipo !== 'mayorista' || !c.activo || !c.habilitada) {
+      throw new BadRequestException(`«${c.nombre}» no tiene la consignación habilitada. Actívala en Clientes (solo mayoristas).`);
+    }
   }
 
   async buscar(id: string, manager?: EntityManager): Promise<Ubicacion> {
@@ -90,10 +120,15 @@ export class UbicacionesService implements OnApplicationBootstrap {
 
   async crear(dto: CrearUbicacionDto, usuarioId: string): Promise<Ubicacion> {
     await this.verificarNombre(dto.nombre);
+    if (dto.tipo === TipoUbicacion.CONSIGNATARIA) {
+      if (!dto.clienteId) throw new BadRequestException('Elegí el cliente mayorista dueño del acuario (con la consignación habilitada en Clientes).');
+      await this.verificarClienteConsignacion(dto.clienteId);
+    }
     const guardada = await this.ubicacionRepo.save(
       this.ubicacionRepo.create({
         nombre: dto.nombre.trim(),
         tipo: dto.tipo,
+        clienteId: dto.tipo === TipoUbicacion.CONSIGNATARIA ? dto.clienteId! : null,
         direccion: dto.direccion?.trim() || null,
         esPrincipal: false,
         activa: true,
@@ -118,6 +153,13 @@ export class UbicacionesService implements OnApplicationBootstrap {
       ubicacion.nombre = dto.nombre.trim();
     }
     if (dto.direccion !== undefined) ubicacion.direccion = dto.direccion?.trim() || null;
+    if (dto.clienteId !== undefined) {
+      if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) throw new BadRequestException('Solo un acuario en consignación tiene cliente.');
+      if (dto.clienteId !== ubicacion.clienteId) await this.verificarClienteConsignacion(dto.clienteId);
+      ubicacion.clienteId = dto.clienteId;
+    }
+    // Reactivar un acuario cuyo cliente ya no tiene la consignación habilitada no está permitido.
+    if (dto.activa === true && !ubicacion.activa && ubicacion.clienteId) await this.verificarClienteConsignacion(ubicacion.clienteId);
     if (dto.activa !== undefined) {
       if (!dto.activa && ubicacion.esPrincipal) {
         throw new BadRequestException('La ubicación principal no se puede desactivar.');

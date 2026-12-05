@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PedidoWeb } from './pedido-web.entity.js';
@@ -16,13 +16,16 @@ import { redondear } from '../common/util/numero.js';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado.interface.js';
 import type { CrearPedidoWebDto } from './dto/crear-pedido-web.dto.js';
 import type { EntregarPedidoDto } from './dto/entregar-pedido.dto.js';
+import { registrarEvento } from '../seguimiento/registrar-evento.js';
+import { validarAvance, type Etapa } from '../seguimiento/etapas.js';
+import type { UsuarioAutenticado as Usuario } from '../auth/usuario-autenticado.interface.js';
 
 const ESTADOS_ACTIVOS = [EstadoPedido.PENDIENTE, EstadoPedido.LISTO];
 
 // Pedidos de la tienda en línea. Un pedido aparta mercancía de su punto de retiro
 // (no se descuenta hasta que se entrega). Al entregarlo se factura como cualquier venta.
 @Injectable()
-export class PedidosService {
+export class PedidosService implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(PedidoWeb)
     private readonly pedidoRepo: Repository<PedidoWeb>,
@@ -32,6 +35,17 @@ export class PedidosService {
     private readonly ubicaciones: UbicacionesService,
     private readonly facturas: FacturasService,
   ) {}
+
+  // Pedidos anteriores al seguimiento: se les asigna la etapa que les corresponde por su estado.
+  async onApplicationBootstrap(): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE pedidos_web SET
+         etapa = CASE estado WHEN 'pendiente' THEN 'recibido' WHEN 'listo' THEN 'listo_envio'
+                             WHEN 'entregado' THEN 'confirmado' ELSE 'cancelado' END,
+         etapa_en = COALESCE(etapa_en, actualizado_en)
+       WHERE etapa IS NULL`,
+    );
+  }
 
   // ---- Público (tienda en línea) ----
 
@@ -106,10 +120,13 @@ export class PedidosService {
           email: dto.email?.trim().toLowerCase() || null,
           nota: dto.nota?.trim() || null,
           estado: EstadoPedido.PENDIENTE,
+          etapa: 'recibido',
+          etapaEn: new Date(),
           total: redondear(total).toString(),
           lineas,
         }),
       );
+      await registrarEvento(manager, { tipo: 'web', pedidoId: guardado.id, desde: null, hasta: 'recibido' });
       return guardado;
     });
     return { id: guardado.id, numero: guardado.numero, total: guardado.total };
@@ -126,6 +143,7 @@ export class PedidosService {
       id: pedido.id,
       numero: pedido.numero,
       estado: pedido.estado,
+      etapa: pedido.etapa,
       total: pedido.total,
       creadoEn: pedido.creadoEn,
       ubicacion: { nombre: pedido.ubicacion.nombre, direccion: pedido.ubicacion.direccion },
@@ -151,6 +169,8 @@ export class PedidosService {
       id: p.id,
       numero: p.numero,
       estado: p.estado,
+      etapa: p.etapa,
+      etapaEn: p.etapaEn,
       total: p.total,
       nombre: p.nombre,
       telefono: p.telefono,
@@ -169,20 +189,27 @@ export class PedidosService {
     }));
   }
 
-  async marcarListo(id: string): Promise<PedidoWeb> {
+  async marcarListo(id: string, usuario?: Usuario): Promise<PedidoWeb> {
     const pedido = await this.buscarActivo(id);
     if (pedido.estado !== EstadoPedido.PENDIENTE) {
       throw new BadRequestException('Solo se marca como listo un pedido pendiente.');
     }
-    pedido.estado = EstadoPedido.LISTO;
-    return this.pedidoRepo.save(pedido);
+    return this.moverWeb(pedido, 'listo_envio', { estado: EstadoPedido.LISTO }, null, usuario?.nombre ?? null);
   }
 
   // Cancelar libera la mercancía apartada (deja de contar como reservada).
-  async cancelar(id: string): Promise<PedidoWeb> {
+  async cancelar(id: string, usuario?: Usuario): Promise<PedidoWeb> {
     const pedido = await this.buscarActivo(id);
-    pedido.estado = EstadoPedido.CANCELADO;
-    return this.pedidoRepo.save(pedido);
+    return this.moverWeb(pedido, 'cancelado', { estado: EstadoPedido.CANCELADO }, null, usuario?.nombre ?? null);
+  }
+
+  // Avance por el tablero (recibido → preparación → listo → en camino → enviado).
+  // «Listo para enviar» también marca el pedido listo, y con eso queda apartado para la entrega.
+  async avanzarEtapaWeb(id: string, nueva: Etapa, nota: string | null, usuario: Usuario): Promise<PedidoWeb> {
+    const pedido = await this.buscarActivo(id);
+    validarAvance((pedido.etapa ?? 'recibido') as Etapa, nueva);
+    const cambios = nueva === 'listo_envio' ? { estado: EstadoPedido.LISTO } : {};
+    return this.moverWeb(pedido, nueva, cambios, nota, usuario.nombre);
   }
 
   // Entrega: factura el pedido como venta de contado en su punto de retiro y lo
@@ -218,10 +245,28 @@ export class PedidosService {
       usuario,
     );
 
-    pedido.estado = EstadoPedido.ENTREGADO;
     pedido.factura = { id: factura.id } as PedidoWeb['factura'];
-    await this.pedidoRepo.save(pedido);
+    await this.moverWeb(pedido, 'confirmado', { estado: EstadoPedido.ENTREGADO }, `Entregado y facturado (factura ${factura.numeroConsecutivo ?? ''})`.trim(), usuario.nombre);
     return { pedido, factura };
+  }
+
+  // Cambia la etapa (y el estado, si corresponde) y deja el evento en el historial, todo en una transacción.
+  private async moverWeb(
+    pedido: PedidoWeb,
+    hasta: Etapa,
+    cambios: { estado?: EstadoPedido },
+    nota: string | null,
+    usuarioNombre: string | null,
+  ): Promise<PedidoWeb> {
+    const desde = (pedido.etapa ?? null) as Etapa | null;
+    await this.pedidoRepo.manager.transaction(async (manager) => {
+      pedido.etapa = hasta;
+      pedido.etapaEn = new Date();
+      if (cambios.estado) pedido.estado = cambios.estado;
+      await manager.getRepository(PedidoWeb).save(pedido);
+      await registrarEvento(manager, { tipo: 'web', pedidoId: pedido.id, desde, hasta, nota, usuarioNombre });
+    });
+    return pedido;
   }
 
   // ---- Auxiliares ----

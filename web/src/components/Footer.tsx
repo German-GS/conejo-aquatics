@@ -1,4 +1,6 @@
-import { Fish, Mail, MapPin, Phone } from "lucide-react";
+import Image from "next/image";
+import { Mail, MapPin, Phone } from "lucide-react";
+import logoBlanco from "../../public/logo-blanco.png";
 import type { SitioConfig } from "@/lib/api";
 
 function InstagramIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -37,17 +39,7 @@ export function Footer({ config }: { config: SitioConfig }) {
       <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-turquoise-500 to-seafoam-400 text-white">
-                <Fish className="h-4 w-4" strokeWidth={2.4} />
-              </span>
-              <span
-                className="text-base font-bold text-white"
-                style={{ fontFamily: "var(--font-display)" }}
-              >
-                Conejo Aquatics
-              </span>
-            </div>
+            <Image src={logoBlanco} alt="Conejo Aquatics" className="h-14 w-auto" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-mist-100/60">
               {config.footerDescripcion}
             </p>

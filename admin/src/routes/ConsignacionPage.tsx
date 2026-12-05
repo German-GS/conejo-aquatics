@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Handshake, Loader2, Plus, Store } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones, formatFecha } from "@/lib/format";
@@ -8,6 +9,9 @@ import { RegistrarVentaConsignacionModal } from "@/components/consignacion/Regis
 import { useUbicaciones } from "@/lib/ubicaciones";
 import { MovimientoAcuarioModal } from "@/components/consignacion/MovimientoAcuarioModal";
 import { ConteoAcuarioModal } from "@/components/consignacion/ConteoAcuarioModal";
+import { LiquidacionAcuarioModal } from "@/components/consignacion/LiquidacionAcuarioModal";
+import { EnlacePortalModal } from "@/components/consignacion/EnlacePortalModal";
+import { NuevaConsignacionModal } from "@/components/consignacion/NuevaConsignacionModal";
 import {
   resumenConsignacion,
   ventasConsignacion,
@@ -53,6 +57,10 @@ export default function ConsignacionPage() {
   const [errorAnular, setErrorAnular] = useState<string | null>(null);
   const [movimiento, setMovimiento] = useState<{ tipo: "cobro" | "pago"; acuario: AcuarioConsignacion } | null>(null);
   const [conteoDe, setConteoDe] = useState<AcuarioConsignacion | null>(null);
+  const [liquidacionDe, setLiquidacionDe] = useState<AcuarioConsignacion | null>(null);
+  const [portalDe, setPortalDe] = useState<AcuarioConsignacion | null>(null);
+  const [nuevaConsignacion, setNuevaConsignacion] = useState(false);
+  const [sinAcuarios, setSinAcuarios] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -98,16 +106,35 @@ export default function ConsignacionPage() {
             Mercancía de Conejo Aquatics que los acuarios venden a cambio de comisión.
           </p>
         </div>
-        {puedeEditar && acuariosActivos.length > 0 && (
-          <button
-            onClick={() => setRegistrando(true)}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Registrar venta
-          </button>
+        {puedeEditar && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => (acuariosActivos.length > 0 ? setNuevaConsignacion(true) : setSinAcuarios((v) => !v))}
+              className="flex items-center gap-2 rounded-xl border border-ocean-700/30 bg-white px-4 py-2.5 text-sm font-semibold text-ocean-700 shadow-sm hover:bg-mist-50"
+            >
+              <Handshake className="h-4 w-4" />
+              Nueva consignación
+            </button>
+            {acuariosActivos.length > 0 && (
+            <button
+              onClick={() => setRegistrando(true)}
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Registrar venta
+            </button>
+            )}
+          </div>
         )}
       </div>
+
+      {sinAcuarios && acuariosActivos.length === 0 && (
+        <p className="mb-4 rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+          Para crear una consignación primero hace falta un acuario en consignación. Activá la consignación del cliente mayorista en{" "}
+          <Link to="/clientes" className="font-semibold underline">Clientes</Link> y creá el acuario en{" "}
+          <Link to="/inventario" className="font-semibold underline">Inventario → Ubicaciones</Link>.
+        </p>
+      )}
 
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
 
@@ -157,11 +184,24 @@ export default function ConsignacionPage() {
                     <dd className="text-xs text-abyss-900/50">a costo {formatColones(Number(a.valorExistencia))}</dd>
                   </div>
                 </dl>
-                {puedeEditar && a.activa && (
-                  <button onClick={() => setConteoDe(a)} className="mt-3 text-xs font-semibold text-ocean-700 hover:underline">
-                    Conteo y liquidación
+                <div className="mt-3 flex gap-4">
+                  {puedeEditar && a.activa && (
+                    <button onClick={() => setConteoDe(a)} className="text-xs font-semibold text-ocean-700 hover:underline">
+                      Conteo y liquidación
+                    </button>
+                  )}
+                  <button onClick={() => setLiquidacionDe(a)} className="text-xs font-semibold text-ocean-700 hover:underline">
+                    Documento de liquidación (PDF)
                   </button>
-                )}
+                  <Link to={`/seguimiento?tipo=acuario&ubicacion=${a.id}`} className="text-xs font-semibold text-ocean-700 hover:underline">
+                    Pedidos de reposición
+                  </Link>
+                  {puedeEditar && a.activa && (
+                    <button onClick={() => setPortalDe(a)} className="text-xs font-semibold text-ocean-700 hover:underline">
+                      Enlace del acuario
+                    </button>
+                  )}
+                </div>
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <SaldoCaja
                     titulo={porCobrar >= 0 ? "Nos debe" : "Le pagamos de más"}
@@ -234,6 +274,26 @@ export default function ConsignacionPage() {
             </div>
           )}
         </div>
+      )}
+
+      {liquidacionDe && (
+        <LiquidacionAcuarioModal
+          ubicacionId={liquidacionDe.id}
+          nombre={liquidacionDe.nombre}
+          onClose={() => setLiquidacionDe(null)}
+        />
+      )}
+
+      {nuevaConsignacion && (
+        <NuevaConsignacionModal
+          acuarios={acuariosActivos.map((a) => ({ id: a.id, nombre: a.nombre }))}
+          onClose={() => setNuevaConsignacion(false)}
+          onCreado={cargar}
+        />
+      )}
+
+      {portalDe && (
+        <EnlacePortalModal ubicacionId={portalDe.id} nombre={portalDe.nombre} onClose={() => setPortalDe(null)} />
       )}
 
       {conteoDe && (

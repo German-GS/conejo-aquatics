@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AlertasDashboard } from "@/components/seguimiento/AlertasDashboard";
 import type { Factura } from "@/lib/facturas";
 import { numeroFactura, textoVencimiento } from "@/lib/facturas";
 import { api } from "@/lib/api";
@@ -121,6 +122,8 @@ export default function DashboardPage() {
         </h1>
         <p className="mt-1 text-sm capitalize text-abyss-900/55">{hoy}</p>
       </div>
+
+      {puedeFacturacion && <AlertasDashboard />}
 
       {puedeFacturacion && vencimientos && vencimientos.length > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">

@@ -47,13 +47,17 @@ export function TrasladoModal({
     [ubicaciones, existencias],
   );
 
+  // A un acuario en consignación no se traslada directo: se envía con un pedido de reposición
+  // (Consignación → Nueva consignación) para que quede el comprobante firmado.
+  const destinos = useMemo(() => ubicaciones.filter((u) => u.tipo !== "consignataria"), [ubicaciones]);
+
   // El destino por defecto es cualquier otra ubicación activa.
   useEffect(() => {
     if (!haciaId || haciaId === desdeId) {
-      const otro = ubicaciones.find((u) => u.activa && u.id !== desdeId);
+      const otro = destinos.find((u) => u.activa && u.id !== desdeId);
       setHaciaId(otro?.id ?? "");
     }
-  }, [desdeId, haciaId, ubicaciones]);
+  }, [desdeId, haciaId, destinos]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -89,7 +93,10 @@ export function TrasladoModal({
         {origenes.length > 0 && (
           <>
             <SelectorUbicacion etiqueta="Sale de" ubicaciones={origenes} value={desdeId} onChange={setDesdeId} />
-            <SelectorUbicacion etiqueta="Va a" ubicaciones={ubicaciones} value={haciaId} onChange={setHaciaId} excluirId={desdeId} />
+            <SelectorUbicacion etiqueta="Va a" ubicaciones={destinos} value={haciaId} onChange={setHaciaId} excluirId={desdeId} />
+            <p className="-mt-2 text-xs text-abyss-900/55">
+              Para enviar mercancía a un acuario usá Consignación → Nueva consignación: así queda el comprobante de recepción firmado.
+            </p>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
                 Cantidad <span className="font-normal text-abyss-900/45">(hay {enOrigen} en origen)</span>

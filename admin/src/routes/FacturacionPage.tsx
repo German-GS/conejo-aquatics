@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Ban, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, HandCoins, Percent, Plus, Printer, Search, Store } from "lucide-react";
+import { Ban, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, HandCoins, Percent, Plus, Printer, Search, Store, Truck } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones, formatFecha } from "@/lib/format";
@@ -18,6 +18,7 @@ import { RegistrarPagoModal } from "@/components/pagos/RegistrarPagoModal";
 import { NuevaFacturaModal } from "@/components/facturacion/NuevaFacturaModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FacturaDetalleDrawer } from "@/components/facturacion/FacturaDetalleDrawer";
+import { ComprobanteEnvioModal } from "@/components/facturacion/ComprobanteEnvioModal";
 
 const POR_PAGINA = 25;
 
@@ -144,6 +145,7 @@ export default function FacturacionPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [facturaCobrar, setFacturaCobrar] = useState<Factura | null>(null);
   const [facturaAnular, setFacturaAnular] = useState<Factura | null>(null);
+  const [facturaEnvio, setFacturaEnvio] = useState<Factura | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [errorAnular, setErrorAnular] = useState<string | null>(null);
 
@@ -484,6 +486,15 @@ export default function FacturacionPage() {
                       >
                         <Printer className="h-4 w-4" />
                       </button>
+                      {f.estadoCobro !== "anulada" && (
+                        <button
+                          onClick={() => setFacturaEnvio(f)}
+                          title="Comprobante de envío (para que el cliente confirme y firme)"
+                          className="rounded-lg p-1.5 text-abyss-900/40 hover:bg-mist-100 hover:text-ocean-700"
+                        >
+                          <Truck className="h-4 w-4" />
+                        </button>
+                      )}
                       <button
                         onClick={() => bajarPdf(f)}
                         title="Descargar PDF"
@@ -558,6 +569,14 @@ export default function FacturacionPage() {
           </div>
         )}
       </div>
+
+      {facturaEnvio && (
+        <ComprobanteEnvioModal
+          facturaId={facturaEnvio.id}
+          numero={numeroFactura(facturaEnvio.numeroConsecutivo)}
+          onClose={() => setFacturaEnvio(null)}
+        />
+      )}
 
       {detalleId && (
         <FacturaDetalleDrawer

@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { formatColones } from "@/lib/format";
-import { publico, SITIO_CONFIG_DEFECTO, type PedidoPublico } from "@/lib/api";
+import { publico, SITIO_CONFIG_DEFECTO, type EtapaPedidoPublica } from "@/lib/api";
 
-const ESTADO_TEXTO: Record<PedidoPublico["estado"], string> = {
-  pendiente: "Recibido. Lo estamos preparando.",
-  listo: "Listo para retirar en el punto indicado.",
-  entregado: "Entregado. ¡Gracias por tu compra!",
+const ETAPA_TEXTO: Record<EtapaPedidoPublica, string> = {
+  recibido: "Recibido. Lo estamos preparando.",
+  preparacion: "Lo estamos preparando.",
+  listo_envio: "Listo para retirar en el punto indicado.",
+  en_camino: "En camino.",
+  enviado: "Enviado.",
+  confirmado: "Entregado. ¡Gracias por tu compra!",
   cancelado: "Cancelado.",
 };
 
@@ -28,7 +31,7 @@ export default async function PedidoPage({ params }: { params: Promise<{ id: str
           <div className="rounded-2xl bg-white p-6 ring-1 ring-abyss-900/5">
             <p className="text-sm text-abyss-900/55">Pedido N.° {pedido.numero}</p>
             <h1 className="mt-1 text-2xl font-bold text-abyss-900" style={{ fontFamily: "var(--font-display)" }}>
-              {ESTADO_TEXTO[pedido.estado]}
+              {ETAPA_TEXTO[pedido.etapa ?? "recibido"]}
             </h1>
             <div className="mt-5 rounded-xl bg-mist-50 p-4 text-sm">
               <p className="font-semibold text-abyss-900">Retiro en {pedido.ubicacion.nombre}</p>

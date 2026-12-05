@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, MapPin, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/Modal";
@@ -22,11 +22,23 @@ export function UbicacionesModal({
   const [nombre, setNombre] = useState("");
   const [tipo, setTipo] = useState<TipoUbicacion>("consignataria");
   const [direccion, setDireccion] = useState("");
+  const [clienteId, setClienteId] = useState("");
+  const [clientes, setClientes] = useState<{ id: string; nombre: string }[]>([]);
+  const [editClienteId, setEditClienteId] = useState("");
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState("");
   const [editDireccion, setEditDireccion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+
+  // Mayoristas con la consignación habilitada: de ellos se elige el dueño de un acuario.
+  useEffect(() => {
+    if (!puedeEditar) return;
+    api
+      .get<{ id: string; nombre: string }[]>("/inventario/ubicaciones/clientes-consignacion")
+      .then(setClientes)
+      .catch(() => setClientes([]));
+  }, [puedeEditar]);
 
   async function ejecutar(accion: () => Promise<unknown>, mensajeError: string) {
     setError(null);
@@ -51,12 +63,14 @@ export function UbicacionesModal({
           nombre,
           tipo,
           direccion: direccion || undefined,
+          clienteId: tipo === "consignataria" ? clienteId : undefined,
         }),
       "No se pudo crear la ubicación.",
     );
     if (ok) {
       setNombre("");
       setDireccion("");
+      setClienteId("");
       setNuevo(false);
     }
   }
@@ -67,6 +81,7 @@ export function UbicacionesModal({
         api.patch(`/inventario/ubicaciones/${u.id}`, {
           nombre: editNombre,
           direccion: editDireccion,
+          ...(u.tipo === "consignataria" && editClienteId && editClienteId !== u.clienteId ? { clienteId: editClienteId } : {}),
         }),
       "No se pudo guardar la ubicación.",
     );
@@ -102,6 +117,16 @@ export function UbicacionesModal({
                     className={inputClase}
                     aria-label="Dirección"
                   />
+                  {u.tipo === "consignataria" && (
+                    <select value={editClienteId} onChange={(e) => setEditClienteId(e.target.value)} className={`${inputClase} appearance-none`} aria-label="Cliente">
+                      <option value="">{u.clienteNombre ? `Cliente: ${u.clienteNombre}` : "Sin cliente asignado"}</option>
+                      {clientes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -129,6 +154,7 @@ export function UbicacionesModal({
                       setEditandoId(u.id);
                       setEditNombre(u.nombre);
                       setEditDireccion(u.direccion ?? "");
+                      setEditClienteId("");
                     }}
                     className="min-w-0 text-left disabled:cursor-default"
                   >
@@ -144,6 +170,11 @@ export function UbicacionesModal({
                       {TIPO_UBICACION_LABELS[u.tipo]}
                       {u.direccion ? ` · ${u.direccion}` : ""}
                     </p>
+                    {u.tipo === "consignataria" && (
+                      <p className={`truncate text-xs ${u.clienteNombre ? "text-abyss-900/55" : "text-amber-700"}`}>
+                        {u.clienteNombre ? `Cliente: ${u.clienteNombre}` : "Sin cliente asignado (tocá para asignarlo)"}
+                      </p>
+                    )}
                   </button>
                   {!u.esPrincipal && puedeEditar && (
                     <Interruptor activo={u.activa} onClick={() => cambiarActiva(u)} disabled={ocupado} etiqueta={u.activa ? "Activa" : "Inactiva"} />
@@ -179,6 +210,23 @@ export function UbicacionesModal({
               <option value="consignataria">Acuario en consignación</option>
               <option value="propia">Local propio</option>
             </select>
+            {tipo === "consignataria" && (
+              <div>
+                <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} className={`${inputClase} appearance-none`} aria-label="Cliente dueño del acuario">
+                  <option value="">Elegí el cliente mayorista…</option>
+                  {clientes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-abyss-900/55">
+                  {clientes.length === 0
+                    ? "Todavía no hay clientes con consignación. Habilitala en Clientes (solo mayoristas)."
+                    : "Solo aparecen los mayoristas con la consignación habilitada en Clientes."}
+                </p>
+              </div>
+            )}
             <input
               value={direccion}
               onChange={(e) => setDireccion(e.target.value)}
@@ -192,7 +240,7 @@ export function UbicacionesModal({
               </button>
               <button
                 type="submit"
-                disabled={ocupado || nombre.trim().length < 2}
+                disabled={ocupado || nombre.trim().length < 2 || (tipo === "consignataria" && !clienteId)}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {ocupado && <Loader2 className="h-4 w-4 animate-spin" />}

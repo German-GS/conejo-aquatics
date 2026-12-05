@@ -63,6 +63,12 @@ export class InventarioController {
     return this.ubicaciones.listar();
   }
 
+  @Get('ubicaciones/clientes-consignacion')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  clientesConsignacion() {
+    return this.ubicaciones.clientesConsignacion();
+  }
+
   @Get('ubicaciones/:id/stock')
   stockDeUbicacion(@Param('id', ParseUUIDPipe) id: string) {
     return this.ubicaciones.existenciasDeUbicacion(id);

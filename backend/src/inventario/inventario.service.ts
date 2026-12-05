@@ -13,6 +13,7 @@ import { Categoria } from '../catalogo/categoria.entity.js';
 import { Ubicacion } from './ubicacion.entity.js';
 import { UbicacionesService } from './ubicaciones.service.js';
 import { TipoItem } from '../common/enums/tipo-item.enum.js';
+import { TipoUbicacion } from '../common/enums/tipo-ubicacion.enum.js';
 import { EstadoLote } from '../common/enums/estado-lote.enum.js';
 import { UnidadMedida } from '../common/enums/unidad-medida.enum.js';
 import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum.js';
@@ -599,7 +600,10 @@ export class InventarioService {
   // ---- Traslados entre ubicaciones ----
   // Mueve existencias de una ubicación a otra. No cambia el total del producto ni
   // genera asientos: la mercancía sigue siendo la misma, solo cambia de lugar.
-  async trasladar(itemId: string, dto: TrasladoStockDto, creadoPorId: string): Promise<InventarioItem> {
+  // Lo que sale hacia un acuario en consignación solo se envía con un pedido de reposición (Consignación →
+  // Nueva consignación o el portal): así siempre queda el comprobante de recepción firmado. `desdePedido`
+  // lo usa únicamente el paso «En camino» de ese pedido.
+  async trasladar(itemId: string, dto: TrasladoStockDto, creadoPorId: string, desdePedido = false): Promise<InventarioItem> {
     const item = await this.buscar(itemId);
     if (item.tipo !== TipoItem.PRODUCTO_GENERAL) {
       throw new BadRequestException('Los animales vivos no se trasladan: viven en el local principal.');
@@ -609,6 +613,11 @@ export class InventarioService {
     }
     const desde = await this.ubicaciones.resolver(dto.desdeId);
     const hacia = await this.ubicaciones.resolver(dto.haciaId);
+    if (hacia.tipo === TipoUbicacion.CONSIGNATARIA && !desdePedido) {
+      throw new BadRequestException(
+        `Para enviar mercancía a «${hacia.nombre}» usá Consignación → Nueva consignación: así queda el comprobante de recepción firmado por el acuario.`,
+      );
+    }
 
     await this.movimientoRepo.manager.transaction(async (manager) => {
       await this.ubicaciones.aplicar(manager, item.id, desde.id, -dto.cantidad, {

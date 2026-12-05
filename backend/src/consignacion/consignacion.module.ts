@@ -16,5 +16,6 @@ import { ConsignacionController } from './consignacion.controller.js';
   ],
   providers: [ConsignacionService],
   controllers: [ConsignacionController],
+  exports: [ConsignacionService],
 })
 export class ConsignacionModule {}

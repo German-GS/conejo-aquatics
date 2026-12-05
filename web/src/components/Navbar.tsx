@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Fish, Menu, Search, ShoppingCart, X } from "lucide-react";
+import Image from "next/image";
+import { ChevronDown, Menu, Search, ShoppingCart, X } from "lucide-react";
 import { publico, type NodoCategoria } from "@/lib/api";
 import { CuentaMenu } from "@/components/CuentaMenu";
 import { useCarrito } from "@/lib/carrito";
+import logo from "../../public/logo.png";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -37,16 +39,8 @@ export function Navbar() {
       }`}
     >
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-700 via-turquoise-500 to-seafoam-400 text-white shadow-md shadow-turquoise-500/30">
-            <Fish className="h-5 w-5" strokeWidth={2.4} />
-          </span>
-          <span
-            className="text-lg font-bold tracking-tight text-abyss-900"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Conejo <span className="text-turquoise-500">Aquatics</span>
-          </span>
+        <Link href="/" className="flex items-center">
+          <Image src={logo} alt="Conejo Aquatics" priority className="h-12 w-auto" />
         </Link>
 
         <div

@@ -1,0 +1,32 @@
+# Registro de cambios — Sistema Conejo Aquatics
+
+Versionado `MAYOR.MENOR.PARCHE`:
+- **PARCHE** (1.0.1): se corrige un error o se hace un ajuste pequeño.
+- **MENOR** (1.1.0): se agrega una función nueva y todo lo anterior sigue igual.
+- **MAYOR** (2.0.0): un cambio grande que modifica cómo se trabaja.
+
+Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
+
+## Sin publicar — preparación del dominio conejoaquatics.com
+- El `basePath` del sitio público (`NEXT_PUBLIC_BASE_PATH`) y la base del admin (`VITE_BASE`) ahora se pueden cambiar al compilar; sin las variables todo queda igual que hoy (`/ac` y `/ac/admin/`). Instrucciones para el Panel en `docs/PANEL-dominio-conejoaquatics.md`.
+
+## 1.16.1 — 4 dic 2026 — Botón «Nueva consignación» siempre visible
+- En Consignación el botón «Nueva consignación» se ve siempre. Si todavía no hay acuarios en consignación, avisa qué falta y enlaza a Clientes e Inventario → Ubicaciones. «Registrar venta» sigue apareciendo solo cuando hay un acuario.
+
+## 1.16.0 — 4 dic 2026 — Logos, consignación a mano, interruptor de consignación y comprobante de envío de productos
+- **Logos de Conejo Aquatics** en el menú y el login del admin, en el sitio público (barra, pie y páginas del acuario), como favicon y en los PDF (factura, nota de crédito, liquidación, remito y catálogo).
+- **Nueva consignación a mano** (Consignación → «Nueva consignación»): se elige el acuario, se arman los productos y cantidades y el sistema crea el pedido de reposición y genera un enlace de entrega. Ese enlace se manda por WhatsApp cuando se le avisa al acuario que se va para allá: ve lo que recibe y, al entregárselo, confirma lo que le llegó y firma. En el detalle de cada pedido de acuario se puede generar un enlace nuevo (el anterior deja de funcionar).
+- **Comprobante de envío de productos (facturas):** para los envíos a clientes que no son consignación (acuarios con compra normal, mayoristas…). En Facturación, el botón del camión genera un enlace; el cliente ve la factura con sus montos y la condición de pago (contado, o a crédito con el plazo en días y la fecha de vencimiento), confirma lo que recibió línea por línea y firma. Hay PDF «Comprobante de envío de productos» con el mismo formato del remito, el logo y el código de verificación. Una vez firmado ya no se puede regenerar; mientras no, el enlace nuevo invalida el anterior. Tabla nueva `envios_producto`; páginas nuevas `/envio/[token]` y rutas `facturas/:id/envio` y `publico/envio/:token`.
+- **Todo lo que sale hacia un acuario lleva comprobante firmado:** ya no se puede trasladar mercancía directo a un acuario en consignación desde Inventario; se envía con un pedido de reposición (Consignación → Nueva consignación), que al entregarse se confirma y firma con el mismo formulario de recepción. Los traslados de regreso (del acuario al local) siguen igual.
+- **Interruptor de consignación en Clientes:** solo los mayoristas lo tienen, y es una autorización manual (apagado por defecto). Un acuario en consignación nuevo ahora se crea a nombre de un mayorista con la consignación habilitada (Inventario → Ubicaciones). No se puede quitar la consignación ni pasar el cliente a detalle mientras tenga un acuario activo, ni reactivar un acuario cuyo cliente ya no la tiene. Los acuarios que ya existían quedan «sin cliente asignado» hasta que se les asigne uno.
+- **Nota técnica:** columnas nuevas `clientes.consignacion_habilitada`, `ubicaciones.cliente_id` y `enlaces_acuario.solicitud_id` (se crean solas). Ruta nueva `GET /inventario/ubicaciones/clientes-consignacion`. Rutas de pedidos: `POST /consignacion/ubicaciones/:id/solicitudes`, `GET /consignacion/ubicaciones/:id/productos-pedido`, `POST /consignacion/solicitudes/:id/enlace` y, públicas, `/publico/acuario/entrega/:token`. Página nueva en el sitio: `/entrega/[token]`.
+
+## 1.15.0 — 4 dic 2026 — Pedidos por etapas, alertas y firma de consignación
+- **Pedidos (antes «Tienda en línea»):** un tablero por etapas con los pedidos de la tienda y las reposiciones de los acuarios: recibido → preparación → listo para enviar → en camino → enviado → recibido y firmado (más cancelado). Del más antiguo al más reciente. Cada pedido tiene su historial de movimientos. La ruta `/tienda-web` redirige a `/seguimiento`.
+- **Reposiciones de acuarios:** al pasar a «en camino» se traslada el producto de la bodega principal al acuario. Al estar «enviado», el acuario confirma lo que recibió y firma. Se imprime el remito con la firma.
+- **Alertas en el inicio:** pedidos de la tienda sin atender por más de 4 horas, reposiciones sin salir por más de 24 horas, enviados sin firma, liquidaciones por vencer y enlaces vencidos sin firmar. También aviso si el saldo de un acuario supera el límite.
+- **Liquidación de consignación en PDF** por acuario y período, con código de verificación.
+- **Enlace para firma del acuario:** la liquidación se firma en línea con un enlace que vence a los 5 días. Al firmar se congela el documento; si se cambia después, el enlace anterior ya no sirve.
+- **Portal del acuario:** enlace permanente por acuario para pedir reposición. Generar uno nuevo invalida el anterior. Respeta el inventario reservado para la tienda.
+- **Sitio público:** el pedido del cliente y la firma de recibido muestran la etapa en la que va el pedido.
+- **Nota técnica:** tablas nuevas `enlaces_acuario`, `solicitudes_acuario`, `solicitudes_acuario_lineas` y `seguimiento_eventos`; la columna `pedidos_web.etapa` se llena sola para los pedidos anteriores. Hace falta definir `PUBLIC_WEB_URL` en el backend para que los enlaces enviados a los acuarios apunten al sitio público y no a localhost.

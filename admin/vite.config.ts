@@ -13,8 +13,10 @@ const definiciones = { __APP_VERSION__: JSON.stringify(version), __APP_COMPILADO
 // del hosting de Conejo Motors — /ac quedó para el sitio público de
 // Aquatics) — en dev sigue sirviendo desde la raíz, así que solo se
 // activa con `vite build` (no con `vite dev`).
+// Con el dominio propio el admin va en conejoaquatics.com/admin/: se compila con VITE_BASE=/admin/.
+// Sin la variable se mantiene /ac/admin/.
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/ac/admin/' : '/',
+  base: command === 'build' ? (process.env.VITE_BASE ?? '/ac/admin/') : '/',
   define: definiciones,
   plugins: [react(), tailwindcss()],
   resolve: {

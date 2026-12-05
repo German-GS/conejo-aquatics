@@ -15,6 +15,9 @@ export type Ubicacion = {
   direccion: string | null;
   esPrincipal: boolean;
   activa: boolean;
+  // Acuarios en consignación: cliente mayorista dueño (los más antiguos pueden no tenerlo todavía).
+  clienteId?: string | null;
+  clienteNombre?: string | null;
 };
 
 export type ExistenciaUbicacion = {

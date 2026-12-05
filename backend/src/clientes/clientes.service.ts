@@ -174,6 +174,7 @@ export class ClientesService implements OnModuleInit {
         ubicacion: true,
         tipoCliente: true,
         activo: true,
+        consignacionHabilitada: true,
         creadoEn: true,
       },
       order: { creadoEn: 'DESC' },
@@ -196,11 +197,33 @@ export class ClientesService implements OnModuleInit {
       ubicacion: c.ubicacion,
       tipoCliente: c.tipoCliente === 'mayorista' ? 'Mayorista' : 'Detalle',
       activo: c.activo ? 'Activo' : 'Inactivo',
+      consignacion: c.consignacionHabilitada ? 'Habilitada' : 'No habilitada',
     });
     const antes = texto(cliente);
 
     if (dto.activo !== undefined) cliente.activo = dto.activo;
     if (dto.tipoCliente !== undefined) cliente.tipoCliente = dto.tipoCliente;
+    // La consignación solo existe para mayoristas: al pasar a detalle se quita sola.
+    let consignacion = dto.consignacionHabilitada ?? cliente.consignacionHabilitada;
+    if (cliente.tipoCliente !== TipoCliente.MAYORISTA) {
+      if (dto.consignacionHabilitada === true) {
+        throw new BadRequestException('Solo los clientes mayoristas pueden tener consignación.');
+      }
+      consignacion = false;
+    }
+    if (cliente.consignacionHabilitada && !consignacion) {
+      // No se quita la autorización mientras tenga un acuario activo con mercancía a su nombre.
+      const activas = (await this.clienteRepo.manager.query(
+        `SELECT nombre FROM ubicaciones WHERE cliente_id = $1 AND tipo = 'consignataria' AND activa = true`,
+        [cliente.id],
+      )) as { nombre: string }[];
+      if (activas.length > 0) {
+        throw new BadRequestException(
+          `No se puede quitar la consignación: tiene ${activas.length === 1 ? 'el acuario' : 'los acuarios'} «${activas.map((a) => a.nombre).join('», «')}» activo. Desactivalo primero en Inventario → Ubicaciones.`,
+        );
+      }
+    }
+    cliente.consignacionHabilitada = consignacion;
     if (dto.nombre !== undefined) cliente.nombre = dto.nombre.trim();
     if (dto.telefono !== undefined) cliente.telefono = dto.telefono.trim() || null;
     if (dto.ubicacion !== undefined) cliente.ubicacion = dto.ubicacion.trim() || null;
@@ -212,6 +235,7 @@ export class ClientesService implements OnModuleInit {
       ubicacion: 'Ubicación',
       tipoCliente: 'Tipo de cliente',
       activo: 'Estado',
+      consignacion: 'Consignación',
     });
     if (cambios.length > 0) {
       await this.actividad.registrar({

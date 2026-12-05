@@ -19,5 +19,6 @@ import { PedidosPublicoController } from './pedidos-publico.controller.js';
   ],
   providers: [PedidosService],
   controllers: [PedidosController, PedidosPublicoController],
+  exports: [PedidosService],
 })
 export class PedidosModule {}

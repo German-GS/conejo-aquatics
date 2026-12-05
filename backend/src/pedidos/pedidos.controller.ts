@@ -23,14 +23,14 @@ export class PedidosController {
 
   @Patch(':id/listo')
   @RequirePermissions(Permiso.FACTURACION_GESTIONAR)
-  marcarListo(@Param('id', ParseUUIDPipe) id: string) {
-    return this.pedidos.marcarListo(id);
+  marcarListo(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.pedidos.marcarListo(id, usuario);
   }
 
   @Post(':id/cancelar')
   @RequirePermissions(Permiso.FACTURACION_GESTIONAR)
-  cancelar(@Param('id', ParseUUIDPipe) id: string) {
-    return this.pedidos.cancelar(id);
+  cancelar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.pedidos.cancelar(id, usuario);
   }
 
   @Post(':id/entregar')

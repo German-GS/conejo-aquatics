@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 // El tipo de una ubicación no se cambia: un local no pasa a acuario ni al revés
 // sin revisar antes qué existencias tiene.
@@ -17,4 +17,9 @@ export class ActualizarUbicacionDto {
   @IsOptional()
   @IsBoolean()
   activa?: boolean;
+
+  // Asignar el cliente dueño a un acuario en consignación (los anteriores a este vínculo no lo tienen).
+  @IsOptional()
+  @IsUUID()
+  clienteId?: string;
 }

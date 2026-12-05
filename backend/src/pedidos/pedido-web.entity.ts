@@ -11,6 +11,7 @@ import {
   type Relation,
 } from 'typeorm';
 import { EstadoPedido } from '../common/enums/estado-pedido.enum.js';
+import type { Etapa } from '../seguimiento/etapas.js';
 import { Ubicacion } from '../inventario/ubicacion.entity.js';
 import { Factura } from '../facturacion/factura.entity.js';
 import { PedidoWebLinea } from './pedido-web-linea.entity.js';
@@ -44,6 +45,13 @@ export class PedidoWeb {
 
   @Column({ type: 'enum', enum: EstadoPedido, default: EstadoPedido.PENDIENTE })
   estado: EstadoPedido;
+
+  // Etapa del seguimiento (tablero). Complementa `estado`, que controla la reserva y la venta.
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  etapa: Etapa | null;
+
+  @Column({ type: 'timestamptz', nullable: true, name: 'etapa_en' })
+  etapaEn: Date | null;
 
   @Column('numeric', { precision: 12, scale: 2 })
   total: string;

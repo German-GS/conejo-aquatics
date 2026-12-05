@@ -9,6 +9,8 @@ export type Cliente = {
   ubicacion?: string | null;
   tipoCliente: TipoCliente;
   activo: boolean;
+  // Solo mayoristas: autorizado para tener un acuario en consignación.
+  consignacionHabilitada: boolean;
   creadoEn: string;
 };
 

@@ -67,3 +67,22 @@ export const aplicarConteoAcuario = (ubicacionId: string, lineas: { itemId: stri
   api.post(`/consignacion/ubicaciones/${ubicacionId}/conteo`, { lineas });
 export const compensarAcuario = (ubicacionId: string) =>
   api.post<{ compensado: number }>(`/consignacion/ubicaciones/${ubicacionId}/compensar`, {});
+
+// Abre el documento de liquidación del acuario (PDF) para un período.
+// La ventana se abre antes del await: los navegadores bloquean popups abiertos tarde.
+export async function abrirLiquidacionAcuario(
+  getBlob: (path: string) => Promise<Blob>,
+  ubicacionId: string,
+  desde: string,
+  hasta: string,
+): Promise<void> {
+  const ventana = window.open("", "_blank");
+  const params = new URLSearchParams();
+  if (desde) params.set("desde", desde);
+  if (hasta) params.set("hasta", hasta);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const blob = await getBlob(`/consignacion/ubicaciones/${ubicacionId}/liquidacion.pdf${query}`);
+  const url = URL.createObjectURL(blob);
+  if (ventana) ventana.location.href = url;
+  else window.open(url, "_blank");
+}

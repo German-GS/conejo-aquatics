@@ -18,6 +18,11 @@ export class Ubicacion {
   @Column({ type: 'varchar', length: 200, nullable: true })
   direccion: string | null;
 
+  // Para los acuarios en consignación: el cliente mayorista (con consignación habilitada) dueño del punto.
+  // Las ubicaciones creadas antes de existir este vínculo quedan sin cliente hasta que se asigne.
+  @Column({ type: 'uuid', name: 'cliente_id', nullable: true })
+  clienteId: string | null;
+
   @Column({ type: 'boolean', name: 'es_principal', default: false })
   esPrincipal: boolean;
 

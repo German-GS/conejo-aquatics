@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import { Factura } from './factura.entity.js';
 import { colonesPdf as colones, fechaLarga as fecha } from '../common/pdf/formato-pdf.js';
 import { numeroFactura } from '../common/util/numero.js';
+import { LOGO_COLOR } from '../common/pdf/logo.js';
 
 // Genera el PDF de una factura ya emitida — NO es un comprobante
 // electrónico ante Hacienda, es el documento interno de la venta
@@ -10,13 +11,8 @@ import { numeroFactura } from '../common/util/numero.js';
 export function generarFacturaPdf(factura: Factura): PDFKit.PDFDocument {
   const doc = new PDFDocument({ size: 'letter', margin: 50 });
 
-  doc
-    .fontSize(20)
-    .fillColor('#0f4c5c')
-    .text('Conejo Aquatics', { continued: false })
-    .fontSize(9)
-    .fillColor('#666')
-    .text('Peces, plantas y equipo para acuario — San José, Costa Rica');
+  doc.image(LOGO_COLOR, 50, 45, { height: 60 });
+  doc.fontSize(9).fillColor('#666').text('Peces, plantas y equipo para acuario — San José, Costa Rica', 50, 110);
 
   doc.moveDown(1.2);
   doc

@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { colonesPdf } from './formato-pdf.js';
+import { LOGO_BLANCO } from './logo.js';
 
 export interface ProductoCatalogo {
   id: string;
@@ -33,12 +34,12 @@ export function generarCatalogoPdf(
 
   function encabezado(): number {
     doc.rect(0, 0, PAGINA.ancho, 70).fill(AZUL);
-    doc.fillColor('#fff').fontSize(22).text('Conejo Aquatics', PAGINA.margen, 18, { lineBreak: false });
-    doc.fontSize(9).fillColor('#cfe3e8').text(`Catálogo de productos · ${fecha}`, PAGINA.margen, 46, { lineBreak: false });
+    doc.image(LOGO_BLANCO, PAGINA.margen, 6, { height: 40 });
+    doc.fontSize(9).fillColor('#cfe3e8').text(`Catálogo de productos · ${fecha}`, PAGINA.margen, 52, { lineBreak: false });
     doc
       .fontSize(8)
       .fillColor('#cfe3e8')
-      .text('Precios al detalle en colones, sujetos a cambio sin previo aviso', PAGINA.margen, 46, {
+      .text('Precios al detalle en colones, sujetos a cambio sin previo aviso', PAGINA.margen, 52, {
         width: PAGINA.ancho - PAGINA.margen * 2,
         align: 'right',
         lineBreak: false,

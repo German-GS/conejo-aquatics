@@ -1,7 +1,8 @@
 import { NavLink } from "react-router-dom";
-import { BarChart3, Boxes, FileText, Fish, Globe, HandCoins, Home, IdCard, History, Trophy, Landmark, Settings, ShieldCheck, ShoppingCart, Tags, Users, X, Handshake } from "lucide-react";
+import { BarChart3, Boxes, FileText, HandCoins, Home, IdCard, History, Trophy, Landmark, Settings, ShieldCheck, ShoppingCart, Tags, Truck, Users, X, Handshake } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Permiso } from "@/lib/permisos";
+import { DetallesVersion } from "@/components/layout/DetallesVersion";
 
 const NAV: {
   to: string;
@@ -18,7 +19,7 @@ const NAV: {
   { to: "/consignacion", label: "Consignación", icon: Handshake, permiso: "inventario.ver" },
   { to: "/catalogo", label: "Catálogo", icon: Tags },
   { to: "/clientes", label: "Clientes", icon: Users, permiso: "clientes.gestionar" },
-  { to: "/tienda-web", label: "Tienda en línea", icon: Globe, permiso: "clientes.gestionar" },
+  { to: "/seguimiento", label: "Pedidos", icon: Truck, permiso: "facturacion.gestionar" },
   { to: "/personal", label: "Personal", icon: IdCard, soloAdmin: true },
   { to: "/actividad", label: "Actividad", icon: History, soloAdmin: true },
   { to: "/sistema", label: "Sistema", icon: ShieldCheck, soloSistema: true },
@@ -61,14 +62,7 @@ export function Sidebar({
         }`}
       >
         <div className="flex items-center justify-between px-5 py-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-700 via-turquoise-500 to-seafoam-400 text-white">
-              <Fish className="h-[18px] w-[18px]" strokeWidth={2.4} />
-            </span>
-            <span className="font-display text-[15px] font-bold text-abyss-900">
-              Conejo <span className="text-turquoise-500">Aquatics</span>
-            </span>
-          </div>
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Conejo Aquatics" className="h-14 w-auto" />
           <button
             aria-label="Cerrar menú"
             onClick={onCloseMobile}
@@ -117,6 +111,8 @@ export function Sidebar({
             </NavLink>
           </div>
         )}
+
+        <DetallesVersion />
       </aside>
     </>
   );

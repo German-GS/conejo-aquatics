@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 import { AuthProvider, RequireAdmin, RequireAuth, RequirePermiso, RequireSistema } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -8,7 +8,7 @@ import DashboardPage from "@/routes/DashboardPage";
 import PersonalPage from "@/routes/PersonalPage";
 import InventarioPage from "@/routes/InventarioPage";
 import ConsignacionPage from "@/routes/ConsignacionPage";
-import TiendaWebPage from "@/routes/TiendaWebPage";
+import SeguimientoPage from "@/routes/SeguimientoPage";
 import CatalogoPage from "@/routes/CatalogoPage";
 import ClientesPage from "@/routes/ClientesPage";
 import ConfiguracionPage from "@/routes/ConfiguracionPage";
@@ -76,13 +76,14 @@ export default function App() {
               }
             />
             <Route
-              path="/tienda-web"
+              path="/seguimiento"
               element={
                 <RequirePermiso permiso="facturacion.gestionar">
-                  <TiendaWebPage />
+                  <SeguimientoPage />
                 </RequirePermiso>
               }
             />
+            <Route path="/tienda-web" element={<Navigate to="/seguimiento" replace />} />
             <Route
               path="/personal"
               element={

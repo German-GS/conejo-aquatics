@@ -13,6 +13,11 @@ export class ActualizarClienteDto {
   @IsIn([TipoCliente.DETALLE, TipoCliente.MAYORISTA])
   tipoCliente?: TipoCliente.DETALLE | TipoCliente.MAYORISTA;
 
+  // Autoriza (o quita) la consignación. Solo aplica a mayoristas.
+  @IsOptional()
+  @IsBoolean()
+  consignacionHabilitada?: boolean;
+
   @IsOptional()
   @IsString()
   @MinLength(2)

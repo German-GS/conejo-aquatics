@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, Fish, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Bubbles } from "@/components/Bubbles";
 
@@ -39,13 +39,8 @@ export default function LoginPage() {
         <Bubbles count={14} />
         <div className="pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-turquoise-300/20 blur-3xl" />
 
-        <div className="relative flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20">
-            <Fish className="h-5 w-5" strokeWidth={2.4} />
-          </span>
-          <span className="font-display text-lg font-bold text-white">
-            Conejo Aquatics
-          </span>
+        <div className="relative">
+          <img src={`${import.meta.env.BASE_URL}logo-blanco.png`} alt="Conejo Aquatics" className="h-20 w-auto" />
         </div>
 
         <motion.div
@@ -81,13 +76,8 @@ export default function LoginPage() {
           transition={{ duration: 0.5 }}
           className="w-full max-w-sm"
         >
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-700 via-turquoise-500 to-seafoam-400 text-white">
-              <Fish className="h-5 w-5" strokeWidth={2.4} />
-            </span>
-            <span className="font-display text-lg font-bold text-abyss-900">
-              Conejo Aquatics
-            </span>
+          <div className="mb-8 lg:hidden">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Conejo Aquatics" className="h-16 w-auto" />
           </div>
 
           <h2 className="font-display text-2xl font-bold text-abyss-900">

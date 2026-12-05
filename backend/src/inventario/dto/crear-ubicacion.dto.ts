@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { TipoUbicacion } from '../../common/enums/tipo-ubicacion.enum.js';
 
 export class CrearUbicacionDto {
@@ -14,4 +14,9 @@ export class CrearUbicacionDto {
   @IsString()
   @MaxLength(200)
   direccion?: string;
+
+  // Obligatorio para un acuario en consignación: el cliente mayorista con consignación habilitada.
+  @IsOptional()
+  @IsUUID()
+  clienteId?: string;
 }

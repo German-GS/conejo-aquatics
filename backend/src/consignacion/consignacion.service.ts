@@ -16,31 +16,32 @@ import { fechaHoyCostaRica } from '../common/util/fecha.js';
 import { redondear } from '../common/util/numero.js';
 import { colonesExacto as colones } from '../common/util/formato.js';
 import type { RegistrarVentaConsignacionDto } from './dto/registrar-venta-consignacion.dto.js';
+import type { DatosLiquidacion } from './liquidacion-pdf.js';
 
-// Saldos con cada acuario, descontando lo ya cobrado (1210) o pagado (2110).
-const SQL_POR_COBRAR = `COALESCE((SELECT SUM(v.total) FROM ventas_consignacion v
-  WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0)
-  - COALESCE((SELECT SUM(l.haber) FROM lineas_asiento l
-     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
-     WHERE a.origen_tipo IN ('cobro_acuario', 'compensacion_acuario') AND a.origen_id = u.id AND c.codigo = '1210'), 0)
-  + COALESCE((SELECT SUM(l.debe) FROM lineas_asiento l
-     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
-     WHERE a.origen_tipo = 'faltante_acuario' AND a.origen_id = u.id AND c.codigo = '1210'), 0)`;
-const SQL_POR_PAGAR = `COALESCE((SELECT SUM(f.margen_acuario) FROM facturas f
-  WHERE f.ubicacion_id = u.id AND f."estadoCobro" <> 'anulada' AND NOT f.historica), 0)
-  - COALESCE((SELECT SUM(l.debe) FROM lineas_asiento l
-     JOIN asientos_contables a ON a.id = l.asiento_id JOIN cuentas_contables c ON c.id = l.cuenta_id
-     WHERE a.origen_tipo IN ('pago_acuario', 'compensacion_acuario') AND a.origen_id = u.id AND c.codigo = '2110'), 0)`;
+// Asientos que pertenecen a un acuario: los suyos (cobros, pagos, compensaciones,
+// faltantes), y los de sus ventas directas, ventas web (ganancia) y notas de crédito.
+// Las reversas (…_reversa) cuentan igual que el original, así que las anulaciones cuadran.
+const CTE_ASIENTOS_ACUARIO = `asientos_acuario AS (
+  SELECT a.id, a.origen_tipo, a.fecha FROM asientos_contables a
+  WHERE (a.origen_tipo IN ('cobro_acuario', 'pago_acuario', 'compensacion_acuario', 'faltante_acuario') AND a.origen_id = $1)
+     OR (a.origen_tipo LIKE 'venta_consignacion%' AND a.origen_id IN (SELECT id FROM ventas_consignacion WHERE ubicacion_id = $1))
+     OR (a.origen_tipo LIKE 'factura_margen_acuario%' AND a.origen_id IN (SELECT id FROM facturas WHERE ubicacion_id = $1))
+     OR (a.origen_tipo LIKE 'nota_credito_margen_acuario%' AND a.origen_id IN
+         (SELECT n.id FROM notas_credito n JOIN facturas f ON f.id = n.factura_id WHERE f.ubicacion_id = $1))
+)`;
+const FECHA_ASIENTO = `(aa.fecha AT TIME ZONE 'America/Costa_Rica')::date`;
 
-// Mercancía de Conejo Aquatics en consignación. Lo que cuenta es DÓNDE se compró:
-//  · Venta directa en el acuario: el acuario cobró el precio al público y nos debe
-//    su precio para el acuario (cuenta por cobrar 1210).
-//      venta:  Dr 1210 Cuentas por cobrar a acuarios / Cr 4000 Ventas (precio para el acuario)
-//      costo:  Dr 5100 Costo de ventas / Cr 1300 Inventario
-//  · Venta web retirada en el acuario: la cobramos nosotros y le debemos al acuario su
-//    ganancia (cuenta por pagar 2110). Ese asiento lo hace FacturasService al facturar.
-//  · Cobros al acuario: Dr 1100 Caja y bancos / Cr 1210. Pagos al acuario: Dr 2110 / Cr 1100.
-@Injectable()
+// Saldos de un acuario: por cobrar (1210) y por pagar (2110), a una fecha de corte (o a hoy si es NULL).
+function saldosSQL(refId: string, corte: string): string {
+  return `(WITH ${CTE_ASIENTOS_ACUARIO.replace(/\$1/g, refId)}
+    SELECT COALESCE(SUM(CASE WHEN c.codigo = '1210' THEN l.debe - l.haber END), 0) AS "porCobrar",
+           COALESCE(SUM(CASE WHEN c.codigo = '2110' THEN l.haber - l.debe END), 0) AS "porPagar"
+    FROM asientos_acuario aa
+    JOIN lineas_asiento l ON l.asiento_id = aa.id
+    JOIN cuentas_contables c ON c.id = l.cuenta_id
+    WHERE ${corte} IS NULL OR ${FECHA_ASIENTO} <= ${corte})`;
+}
+
 export class ConsignacionService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -230,13 +231,14 @@ export class ConsignacionService {
                        WHERE v.ubicacion_id = u.id AND NOT v.anulada), 0) AS "ventasLocal",
              COALESCE((SELECT SUM(f.total - f.devuelto) FROM facturas f
                        WHERE f.ubicacion_id = u.id AND f."estadoCobro" <> 'anulada' AND NOT f.historica), 0) AS "ventasWeb",
-             ${SQL_POR_COBRAR} AS "porCobrar",
-             ${SQL_POR_PAGAR} AS "porPagar",
+             sal."porCobrar" AS "porCobrar",
+             sal."porPagar" AS "porPagar",
              COALESCE((SELECT SUM(s.cantidad) FROM stock_ubicacion s WHERE s.ubicacion_id = u.id), 0)::int AS "enExistencia",
              COALESCE((SELECT SUM(s.cantidad * i.costo_unitario) FROM stock_ubicacion s
                        JOIN inventario_items i ON i.id = s.item_id
                        WHERE s.ubicacion_id = u.id AND i.costo_unitario IS NOT NULL), 0) AS "valorExistencia"
       FROM ubicaciones u
+      LEFT JOIN LATERAL ${saldosSQL('u.id', 'NULL::date')} sal ON true
       WHERE u.tipo = 'consignataria'
       ORDER BY u.activa DESC, u.nombre ASC
     `);
@@ -267,8 +269,7 @@ export class ConsignacionService {
 
     await this.dataSource.transaction(async (manager) => {
       const [saldos] = (await manager.query(
-        `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
-         FROM ubicaciones u WHERE u.id = $1`,
+        `SELECT sal."porCobrar", sal."porPagar" FROM ubicaciones u JOIN LATERAL ${saldosSQL('u.id', 'NULL::date')} sal ON true WHERE u.id = $1`,
         [ubicacionId],
       )) as { porCobrar: string; porPagar: string }[];
       const saldo = Number(tipo === 'cobro' ? saldos.porCobrar : saldos.porPagar);
@@ -338,8 +339,7 @@ export class ConsignacionService {
       [ubicacionId],
     )) as unknown[];
     const [saldos] = (await this.dataSource.query(
-      `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
-       FROM ubicaciones u WHERE u.id = $1`,
+      `SELECT sal."porCobrar", sal."porPagar" FROM ubicaciones u JOIN LATERAL ${saldosSQL('u.id', 'NULL::date')} sal ON true WHERE u.id = $1`,
       [ubicacionId],
     )) as { porCobrar: string; porPagar: string }[];
     return { ubicacion: { id: ubicacion.id, nombre: ubicacion.nombre }, lineas: filas, ...saldos };
@@ -404,8 +404,7 @@ export class ConsignacionService {
     }
     const compensado = await this.dataSource.transaction(async (manager) => {
       const [saldos] = (await manager.query(
-        `SELECT (${SQL_POR_COBRAR}) AS "porCobrar", (${SQL_POR_PAGAR}) AS "porPagar"
-         FROM ubicaciones u WHERE u.id = $1`,
+        `SELECT sal."porCobrar", sal."porPagar" FROM ubicaciones u JOIN LATERAL ${saldosSQL('u.id', 'NULL::date')} sal ON true WHERE u.id = $1`,
         [ubicacionId],
       )) as { porCobrar: string; porPagar: string }[];
       const cobrar = Number(saldos.porCobrar);
@@ -436,5 +435,94 @@ export class ConsignacionService {
       descripcion: `Compensó saldos con ${ubicacion.nombre} por ${colones(compensado)}.`,
     });
     return { compensado };
+  }
+
+  // Datos del documento de liquidación de un acuario para un período: unidades por
+  // producto (con su saldo de inicio y de cierre) y montos de cada movimiento de dinero.
+  async datosLiquidacion(ubicacionId: string, desde?: string, hasta?: string): Promise<DatosLiquidacion> {
+    const ubicacion = await this.ubicaciones.buscar(ubicacionId);
+    if (ubicacion.tipo !== TipoUbicacion.CONSIGNATARIA) {
+      throw new BadRequestException(`«${ubicacion.nombre}» no es un acuario en consignación.`);
+    }
+    const hoy = fechaHoyCostaRica();
+    const fin = hasta ?? hoy;
+    const inicio = desde ?? '1900-01-01';
+    if (inicio > fin) throw new BadRequestException('La fecha de inicio es posterior a la de fin.');
+    const diaAntes = (await this.dataSource.query(`SELECT ($1::date - 1)::text AS d`, [inicio]))[0].d as string;
+
+    const [ini] = (await this.dataSource.query(
+      `SELECT s."porCobrar", s."porPagar" FROM ${saldosSQL('$1::uuid', '$2::date')} s`,
+      [ubicacionId, diaAntes],
+    )) as { porCobrar: string; porPagar: string }[];
+    const [cie] = (await this.dataSource.query(
+      `SELECT s."porCobrar", s."porPagar" FROM ${saldosSQL('$1::uuid', '$2::date')} s`,
+      [ubicacionId, fin],
+    )) as { porCobrar: string; porPagar: string }[];
+
+    // Movimientos de dinero del período, por tipo de asiento (las reversas restan).
+    const asientos = (await this.dataSource.query(
+      `WITH ${CTE_ASIENTOS_ACUARIO.replace(/\$1/g, '$1::uuid')}
+       SELECT regexp_replace(aa.origen_tipo, '_reversa$', '') AS tipo, c.codigo,
+              COALESCE(SUM(l.debe), 0) AS debe, COALESCE(SUM(l.haber), 0) AS haber
+       FROM asientos_acuario aa
+       JOIN lineas_asiento l ON l.asiento_id = aa.id
+       JOIN cuentas_contables c ON c.id = l.cuenta_id
+       WHERE c.codigo IN ('1210', '2110')
+         AND ${FECHA_ASIENTO} BETWEEN $2::date AND $3::date
+       GROUP BY 1, 2`,
+      [ubicacionId, inicio, fin],
+    )) as { tipo: string; codigo: string; debe: string; haber: string }[];
+    const monto = (tipo: string, codigo: string, positivo: 'debe' | 'haber') => {
+      const f = asientos.find((a) => a.tipo === tipo && a.codigo === codigo);
+      if (!f) return 0;
+      return redondear(positivo === 'debe' ? Number(f.debe) - Number(f.haber) : Number(f.haber) - Number(f.debe));
+    };
+
+    // Unidades por producto: abre, movimientos del período por tipo y cierre.
+    const lineas = (await this.dataSource.query(
+      `SELECT i.id AS "itemId", i.nombre, i.codigo,
+              COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd < $2::date), 0)::int AS abre,
+              COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo IN ('traslado', 'ingreso_stock')), 0)::int AS recibido,
+              COALESCE(-SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo = 'venta_factura'), 0)::int AS "vendidoWeb",
+              COALESCE(-SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo = 'venta_consignacion'), 0)::int AS "vendidoLocal",
+              COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo = 'devolucion_venta'), 0)::int AS devueltos,
+              COALESCE(-SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo = 'ajuste_merma'), 0)::int AS mermas,
+              COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date
+                AND m.tipo = 'ajuste_conteo'), 0)::int AS "ajustesConteo",
+              COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd <= $3::date), 0)::int AS cierre
+       FROM (SELECT mv.*, (mv.creado_en AT TIME ZONE 'America/Costa_Rica')::date AS fd
+             FROM movimientos_inventario mv WHERE mv.ubicacion_id = $1) m
+       JOIN inventario_items i ON i.id = m.item_id
+       GROUP BY i.id, i.nombre, i.codigo
+       HAVING COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd <= $3::date), 0) <> 0
+           OR COALESCE(SUM(m.cantidad) FILTER (WHERE m.fd < $2::date), 0) <> 0
+           OR COUNT(*) FILTER (WHERE m.fd BETWEEN $2::date AND $3::date) > 0
+       ORDER BY i.nombre`,
+      [ubicacionId, inicio, fin],
+    )) as DatosLiquidacion['lineas'];
+
+    const ventasLocal = monto('venta_consignacion', '1210', 'debe');
+    const faltantes = monto('faltante_acuario', '1210', 'debe');
+    const cobros = monto('cobro_acuario', '1210', 'haber');
+    const gananciaWeb = monto('factura_margen_acuario', '2110', 'haber');
+    const devolucionGanancia = monto('nota_credito_margen_acuario', '2110', 'debe');
+    const pagos = monto('pago_acuario', '2110', 'debe');
+    const compensado = monto('compensacion_acuario', '2110', 'debe');
+
+    const neto = (s: { porCobrar: string; porPagar: string }) => redondear(Number(s.porCobrar) - Number(s.porPagar));
+    return {
+      ubicacion: { nombre: ubicacion.nombre, direccion: ubicacion.direccion },
+      desde: desde ?? null,
+      hasta: fin,
+      lineas,
+      saldoInicio: { porCobrar: ini.porCobrar, porPagar: ini.porPagar, neto: neto(ini) },
+      saldoCierre: { porCobrar: cie.porCobrar, porPagar: cie.porPagar, neto: neto(cie) },
+      movimientos: { ventasLocal, faltantes, cobros, gananciaWeb, devolucionGanancia, pagos, compensado },
+    };
   }
 }
