@@ -116,9 +116,8 @@ export function CuentaMenu({ variant = "icon" }: { variant?: "icon" | "block" })
 }
 
 function ModalCuenta({ onClose }: { onClose: () => void }) {
-  const { login, registrar } = useClienteAuth();
-  const [modo, setModo] = useState<"login" | "registro">("login");
-  const [nombre, setNombre] = useState("");
+  // Las cuentas las crea Conejo desde el panel: aquí solo se inicia sesión.
+  const { login } = useClienteAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -141,11 +140,7 @@ function ModalCuenta({ onClose }: { onClose: () => void }) {
     setError(null);
     setEnviando(true);
     try {
-      if (modo === "login") {
-        await login(email, password);
-      } else {
-        await registrar(nombre, email, password);
-      }
+      await login(email, password);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ocurrió un error. Intentá de nuevo.");
@@ -168,7 +163,7 @@ function ModalCuenta({ onClose }: { onClose: () => void }) {
             className="text-lg font-bold text-abyss-900"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            {modo === "login" ? "Iniciar sesión" : "Crear cuenta"}
+            Iniciar sesión
           </h2>
           <button
             aria-label="Cerrar"
@@ -179,38 +174,7 @@ function ModalCuenta({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="mb-5 flex rounded-full bg-mist-100 p-1">
-          <button
-            type="button"
-            onClick={() => setModo("login")}
-            className={`flex-1 rounded-full py-1.5 text-sm font-semibold transition-colors ${
-              modo === "login" ? "bg-white text-ocean-700 shadow-sm" : "text-abyss-900/55"
-            }`}
-          >
-            Iniciar sesión
-          </button>
-          <button
-            type="button"
-            onClick={() => setModo("registro")}
-            className={`flex-1 rounded-full py-1.5 text-sm font-semibold transition-colors ${
-              modo === "registro" ? "bg-white text-ocean-700 shadow-sm" : "text-abyss-900/55"
-            }`}
-          >
-            Crear cuenta
-          </button>
-        </div>
-
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          {modo === "registro" && (
-            <input
-              required
-              minLength={2}
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Nombre completo"
-              className="rounded-xl border border-abyss-900/10 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500"
-            />
-          )}
           <input
             required
             type="email"
@@ -236,14 +200,9 @@ function ModalCuenta({ onClose }: { onClose: () => void }) {
             disabled={enviando}
             className="mt-1 rounded-full bg-gradient-to-r from-ocean-700 to-turquoise-500 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/30 transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            {enviando ? "Un momento..." : modo === "login" ? "Iniciar sesión" : "Crear cuenta"}
+            {enviando ? "Un momento..." : "Iniciar sesión"}
           </button>
 
-          {modo === "registro" && (
-            <p className="text-center text-xs text-abyss-900/50">
-              ¿Sos cliente al mayoreo? Creá tu cuenta y luego coordinamos la validación.
-            </p>
-          )}
         </form>
       </div>
     </div>,

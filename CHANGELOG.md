@@ -11,6 +11,7 @@ Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.j
 - El `basePath` del sitio público (`NEXT_PUBLIC_BASE_PATH`) y la base del admin (`VITE_BASE`) ahora se pueden cambiar al compilar; sin las variables todo queda igual que hoy (`/ac` y `/ac/admin/`). Instrucciones para el Panel en `docs/PANEL-dominio-conejoaquatics.md`.
 
 ## 1.16.1 — 4 dic 2026 — Botón «Nueva consignación» siempre visible
+- **Sitio público:** se quitó «Crear cuenta» del acceso de clientes; las cuentas las crea Conejo desde el panel. (El sitio público pasa a 1.16.1.)
 - En Consignación el botón «Nueva consignación» se ve siempre. Si todavía no hay acuarios en consignación, avisa qué falta y enlaza a Clientes e Inventario → Ubicaciones. «Registrar venta» sigue apareciendo solo cuando hay un acuario.
 
 ## 1.16.0 — 4 dic 2026 — Logos, consignación a mano, interruptor de consignación y comprobante de envío de productos
