@@ -52,7 +52,7 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
         </Link>
 
         <div
-          className="hidden items-center gap-6 lg:flex"
+          className="hidden items-center gap-4 xl:gap-6 lg:flex"
           onMouseLeave={() => setDropdownAbierto(null)}
         >
           {secciones.map((seccion) => (
@@ -60,7 +60,7 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
               <a
                 href={`#seccion-${seccion.slug}`}
                 onMouseEnter={() => setDropdownAbierto(seccion.id)}
-                className={`flex items-center gap-1 py-2 text-sm font-medium transition-colors ${enlace}`}
+                className={`flex items-center gap-1 whitespace-nowrap py-2 whitespace-nowrap text-sm font-medium transition-colors ${enlace}`}
               >
                 {seccion.nombre}
                 {seccion.hijos.length > 0 && <ChevronDown className="h-3.5 w-3.5" />}
@@ -98,13 +98,13 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
           ))}
           <Link
             href="/comprar"
-            className={`text-sm font-medium transition-colors ${enlace}`}
+            className={`whitespace-nowrap text-sm font-medium transition-colors ${enlace}`}
           >
             Comprar en línea
           </Link>
           <a
             href="#mayoreo"
-            className={`text-sm font-medium transition-colors ${enlace}`}
+            className={`whitespace-nowrap text-sm font-medium transition-colors ${enlace}`}
           >
             Mayoreo
           </a>
