@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { LogOut, User, X } from "lucide-react";
 import { useClienteAuth } from "@/lib/auth-cliente";
 
-export function CuentaMenu({ variant = "icon" }: { variant?: "icon" | "block" }) {
+export function CuentaMenu({ variant = "icon", claro = false }: { variant?: "icon" | "block"; claro?: boolean }) {
   const { cliente, cargando, logout } = useClienteAuth();
   const [modalAbierto, setModalAbierto] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -106,7 +106,7 @@ export function CuentaMenu({ variant = "icon" }: { variant?: "icon" | "block" })
         aria-label="Iniciar sesión"
         disabled={cargando}
         onClick={() => setModalAbierto(true)}
-        className="rounded-full p-2.5 text-abyss-900/70 transition-colors hover:bg-mist-100 hover:text-ocean-700 disabled:opacity-50"
+        className={`rounded-full p-2.5 transition-colors disabled:opacity-50 ${claro ? "text-white hover:bg-white/15" : "text-abyss-900/70 hover:bg-mist-100 hover:text-ocean-700"}`}
       >
         <User className="h-5 w-5" />
       </button>

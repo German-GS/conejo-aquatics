@@ -8,8 +8,10 @@ import { publico, type NodoCategoria } from "@/lib/api";
 import { CuentaMenu } from "@/components/CuentaMenu";
 import { useCarrito } from "@/lib/carrito";
 import logo from "../../public/logo.png";
+import logoBlanco from "../../public/logo-blanco.png";
 
-export function Navbar() {
+// sobreHero: el encabezado va transparente sobre la fotografía del hero (solo en la portada).
+export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [secciones, setSecciones] = useState<NodoCategoria[]>([]);
@@ -30,17 +32,23 @@ export function Navbar() {
       .catch(() => setSecciones([]));
   }, []);
 
+  const claro = sobreHero && !scrolled;
+  const enlace = claro ? "text-white/85 hover:text-white" : "text-abyss-900/70 hover:text-ocean-700";
+  const icono = claro ? "text-white hover:bg-white/15" : "text-abyss-900/70 hover:bg-mist-100 hover:text-ocean-700";
+
   return (
     <header
       className={`sticky top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/90 backdrop-blur-md shadow-[0_1px_0_0_rgba(6,35,43,0.06)]"
-          : "bg-transparent"
+          ? "bg-white/95 backdrop-blur-md shadow-[0_1px_0_0_rgba(6,35,43,0.06)]"
+          : sobreHero
+            ? "bg-gradient-to-b from-ocean-800/70 to-transparent"
+            : "bg-transparent"
       }`}
     >
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
         <Link href="/" className="flex items-center">
-          <Image src={logo} alt="Conejo Aquatics" priority className="h-12 w-auto" />
+          <Image src={claro ? logoBlanco : logo} alt="Conejo Aquatics" priority className="h-12 w-auto" />
         </Link>
 
         <div
@@ -52,7 +60,7 @@ export function Navbar() {
               <a
                 href={`#seccion-${seccion.slug}`}
                 onMouseEnter={() => setDropdownAbierto(seccion.id)}
-                className="flex items-center gap-1 py-2 text-sm font-medium text-abyss-900/70 transition-colors hover:text-turquoise-500"
+                className={`flex items-center gap-1 py-2 text-sm font-medium transition-colors ${enlace}`}
               >
                 {seccion.nombre}
                 {seccion.hijos.length > 0 && <ChevronDown className="h-3.5 w-3.5" />}
@@ -64,7 +72,7 @@ export function Navbar() {
                     <div key={sub.id} className="min-w-[140px]">
                       <a
                         href={`#seccion-${sub.slug}`}
-                        className="block text-xs font-bold uppercase tracking-wide text-turquoise-500"
+                        className="block text-xs font-bold uppercase tracking-wide text-ocean-700"
                       >
                         {sub.nombre}
                       </a>
@@ -90,13 +98,13 @@ export function Navbar() {
           ))}
           <Link
             href="/comprar"
-            className="text-sm font-medium text-abyss-900/70 transition-colors hover:text-turquoise-500"
+            className={`text-sm font-medium transition-colors ${enlace}`}
           >
             Comprar en línea
           </Link>
           <a
             href="#mayoreo"
-            className="text-sm font-medium text-abyss-900/70 transition-colors hover:text-turquoise-500"
+            className={`text-sm font-medium transition-colors ${enlace}`}
           >
             Mayoreo
           </a>
@@ -105,11 +113,11 @@ export function Navbar() {
         <div className="hidden items-center gap-1.5 lg:flex">
           <button
             aria-label="Buscar"
-            className="rounded-full p-2.5 text-abyss-900/70 transition-colors hover:bg-mist-100 hover:text-ocean-700"
+            className={`rounded-full p-2.5 transition-colors ${icono}`}
           >
             <Search className="h-5 w-5" />
           </button>
-          <CuentaMenu />
+          <CuentaMenu claro={claro} />
           <Link
             href="/carrito"
             aria-label="Carrito"
@@ -117,7 +125,7 @@ export function Navbar() {
           >
             <ShoppingCart className="h-5 w-5" />
             {cantidadTotal > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-seafoam-500 px-1 text-[10px] font-bold text-white">
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-violeta-500 px-1 text-[10px] font-bold text-white">
                 {cantidadTotal}
               </span>
             )}
@@ -126,7 +134,7 @@ export function Navbar() {
 
         <button
           aria-label="Abrir menú"
-          className="rounded-full p-2 text-abyss-900 lg:hidden"
+          className={`rounded-full p-2 lg:hidden ${claro ? "text-white" : "text-abyss-900"}`}
           onClick={() => setOpen((v) => !v)}
         >
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}

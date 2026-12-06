@@ -2,9 +2,31 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #06232b;
+  --foreground: #141c3f;
 
   /* Conejo Aquatics palette — océano profundo → turquesa → verde agua */
+  --color-abyss-950: #0b1230;
+  --color-abyss-900: #141c3f;
+  --color-ocean-800: #1a2872;
+  --color-ocean-700: #3a4bc2;
+  --color-ocean-600: #5566e0;
+  --color-turquoise-500: #4f8cff;
+  --color-turquoise-400: #7fa8ff;
+  --color-turquoise-300: #b5ccff;
+  --color-seafoam-500: #16a36a;
+  --color-seafoam-400: #4cc490;
+  --color-seafoam-300: #b8e9dd;
+  --color-mist-50: #f4f6fd;
+  --color-mist-100: #e3e8fa;
+  --color-violeta-500: #7b5ce6;
+  --color-violeta-400: #9b82f0;
+  --color-seafoam-600: #0f8a57;
+  --color-coral-500: #ff806d;
+  --color-aviso-500: #e8a33b;
+}
+
+/* Agua dulce: la paleta verde azulada anterior, solo dentro de su sección. El resto del sitio sigue en azul-violeta marino. */
+.tema-dulce {
   --color-abyss-950: #041b22;
   --color-abyss-900: #06232b;
   --color-ocean-800: #0a3b4a;
@@ -13,9 +35,8 @@
   --color-turquoise-500: #14b8a6;
   --color-turquoise-400: #2dd4bf;
   --color-turquoise-300: #5eead4;
-  --color-seafoam-500: #10b981;
-  --color-seafoam-400: #34d399;
-  --color-seafoam-300: #6ee7b7;
+  --color-violeta-500: #10b981;
+  --color-violeta-400: #34d399;
   --color-mist-50: #f0fdfa;
   --color-mist-100: #e6fffb;
 }
@@ -39,6 +60,11 @@
   --color-seafoam-300: var(--color-seafoam-300);
   --color-mist-50: var(--color-mist-50);
   --color-mist-100: var(--color-mist-100);
+  --color-violeta-500: var(--color-violeta-500);
+  --color-violeta-400: var(--color-violeta-400);
+  --color-seafoam-600: var(--color-seafoam-600);
+  --color-coral-500: var(--color-coral-500);
+  --color-aviso-500: var(--color-aviso-500);
 }
 
 body {

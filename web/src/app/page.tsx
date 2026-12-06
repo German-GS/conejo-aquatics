@@ -1,7 +1,9 @@
+import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { Categories } from "@/components/Categories";
 import { FeaturedProducts } from "@/components/FeaturedProducts";
+import { AguaSecciones } from "@/components/AguaSecciones";
 import { ValueProps } from "@/components/ValueProps";
 import { WholesaleBanner } from "@/components/WholesaleBanner";
 import { Footer } from "@/components/Footer";
@@ -14,11 +16,13 @@ export default async function Home() {
 
   return (
     <>
-      <Navbar />
+      <AnnouncementBar />
+      <Navbar sobreHero />
       <main className="flex-1">
         <Hero config={config} />
         <Categories />
         <FeaturedProducts />
+        <AguaSecciones />
         <ValueProps />
         <WholesaleBanner config={config} />
       </main>

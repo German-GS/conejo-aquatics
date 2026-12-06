@@ -10,6 +10,13 @@ Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.j
 ## 1.16.2 — 5 dic 2026 — Sin autorregistro de clientes
 - La ruta pública `POST /clientes/registro` queda bloqueada: ya nadie puede crear una cuenta desde la tienda. Las cuentas las crea Conejo desde el panel (Clientes → crear), que sigue funcionando igual. Ingreso con cuenta ya existente, sin cambios.
 
+## 1.17.0 — 5 dic 2026 — Rediseño del sitio público (Oceanic Premium)
+- **Sitio público (conejoaquatics.com):** portada nueva con fotografía de arrecife a todo el ancho, barra de beneficios arriba y encabezado transparente sobre la foto (en celular, texto en panel de vidrio).
+- **Paleta azul y violeta marina** (antes verde azulado) y tipografía Manrope + Inter. Colores de apoyo: coral para promociones y verde solo para «disponible».
+- **Secciones Agua dulce y Agua salada** en la portada: cada una con su foto, hasta 4 productos de su categoría y su propio color (dulce conserva la paleta verde azulada; salada va en azul noche). Los enlaces del menú «Agua dulce / Agua salada» llevan a su sección.
+- Tarjeta de producto compartida entre «Destacados» y las secciones nuevas.
+- Pendientes del blueprint: Novedades (falta la fecha de ingreso en el catálogo público), Contenido especializado (faltan artículos), ficha de especie, comparador y favoritos.
+
 ## Sin publicar — preparación del dominio conejoaquatics.com
 - El `basePath` del sitio público (`NEXT_PUBLIC_BASE_PATH`) y la base del admin (`VITE_BASE`) ahora se pueden cambiar al compilar; sin las variables todo queda igual que hoy (`/ac` y `/ac/admin/`). Instrucciones para el Panel en `docs/PANEL-dominio-conejoaquatics.md`.
 

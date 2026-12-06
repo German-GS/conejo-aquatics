@@ -9,9 +9,9 @@ const ICONOS = [Fish, Waves, Leaf, Droplets, ShoppingBasket, Sparkles];
 const DEGRADADOS = [
   ["from-ocean-700", "to-ocean-600"],
   ["from-turquoise-500", "to-turquoise-400"],
-  ["from-seafoam-500", "to-seafoam-400"],
+  ["from-violeta-500", "to-violeta-400"],
   ["from-ocean-600", "to-turquoise-500"],
-  ["from-turquoise-400", "to-seafoam-400"],
+  ["from-turquoise-400", "to-violeta-400"],
 ];
 
 // El navbar muestra el árbol completo; acá en la home mostramos un
@@ -39,7 +39,7 @@ export function Categories() {
     <section id="categorias" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
       <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-turquoise-500">
+          <p className="text-sm font-semibold uppercase tracking-wider text-ocean-700">
             Categorías
           </p>
           <h2

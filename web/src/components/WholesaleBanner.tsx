@@ -15,7 +15,7 @@ export function WholesaleBanner({ config }: { config: SitioConfig }) {
         className="relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-abyss-900 via-ocean-700 to-turquoise-600 px-8 py-14 text-center sm:px-16"
       >
         <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-turquoise-400/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-seafoam-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-violeta-400/20 blur-3xl" />
 
         <span className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/20">
           <Building2 className="h-6 w-6" />
