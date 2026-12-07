@@ -132,4 +132,8 @@ export class ActualizarSitioConfigDto {
   @IsOptional()
   @IsBoolean()
   heroMostrarTexto?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  ocultarAgotados?: boolean;
 }

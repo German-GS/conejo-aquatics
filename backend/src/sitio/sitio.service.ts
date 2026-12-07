@@ -54,6 +54,7 @@ export class SitioService {
     if (dto.mostrarBeneficios !== undefined) config.mostrarBeneficios = dto.mostrarBeneficios;
     if (dto.mostrarMayoreo !== undefined) config.mostrarMayoreo = dto.mostrarMayoreo;
     if (dto.heroMostrarTexto !== undefined) config.heroMostrarTexto = dto.heroMostrarTexto;
+    if (dto.ocultarAgotados !== undefined) config.ocultarAgotados = dto.ocultarAgotados;
 
     return this.repo.save(config);
   }

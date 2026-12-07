@@ -131,6 +131,10 @@ export class SitioConfig {
   @Column({ type: 'boolean', default: true })
   heroMostrarTexto: boolean;
 
+  // Tienda: encendido = los productos sin existencias no aparecen en el sitio; apagado = aparecen con «Fuera de stock» en rojo.
+  @Column({ type: 'boolean', default: false })
+  ocultarAgotados: boolean;
+
   @UpdateDateColumn({ name: 'actualizado_en' })
   actualizadoEn: Date;
 }

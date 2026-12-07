@@ -30,8 +30,8 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
               </span>
             )}
             {producto.stock === 0 && (
-              <span className="absolute left-2.5 top-2.5 rounded-full bg-abyss-900/80 px-2.5 py-1 text-[10px] font-bold text-white">
-                Agotado
+              <span className="absolute left-2.5 top-2.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow">
+                Fuera de stock
               </span>
             )}
             {urlImagen(producto.imagenUrl) && !fotoRota ? (

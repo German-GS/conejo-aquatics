@@ -272,6 +272,7 @@ export function SitioConfigForm() {
         mostrarBeneficios: form.mostrarBeneficios,
         mostrarMayoreo: form.mostrarMayoreo,
         heroMostrarTexto: form.heroMostrarTexto,
+        ocultarAgotados: form.ocultarAgotados,
       });
       setForm(actualizado);
       setGuardado(true);
@@ -414,6 +415,25 @@ export function SitioConfigForm() {
           <p className="text-xs text-abyss-900/45">
             Los productos destacados se escogen en la lista «Productos destacados» que está debajo de este formulario.
           </p>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-mist-50 p-3.5 text-sm text-abyss-900/80">
+            <input
+              type="checkbox"
+              checked={form.ocultarAgotados}
+              onChange={(e) => actualizar("ocultarAgotados", e.target.checked as never)}
+              className="mt-0.5 h-4 w-4 accent-ocean-700"
+            />
+            <span>
+              <span className="font-semibold text-abyss-900">Ocultar los productos agotados de la tienda</span>
+              <span className="mt-0.5 block text-xs text-abyss-900/55">
+                Encendido: los productos sin existencias no aparecen en la página. Apagado: aparecen con la etiqueta roja «Fuera de stock» y sin botón de compra.
+              </span>
+            </span>
+          </label>
+          {form.ocultarAgotados && (
+            <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-700">
+              Atención: con esto encendido, un producto desaparece del sitio apenas su existencia llegue a 0 y vuelve solo al reponerlo. Recordá pulsar «Guardar».
+            </p>
+          )}
         </section>
 
         <section className="space-y-4 border-t border-abyss-900/5 pt-6">

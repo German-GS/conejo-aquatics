@@ -25,6 +25,7 @@ export function ComprarTienda({
   categoriaActiva,
   busquedaInicial = "",
   atajos = [],
+  ocultarAgotados = false,
 }: {
   productos: ProductoPublico[];
   puntos: PuntoRetiro[];
@@ -32,6 +33,7 @@ export function ComprarTienda({
   categoriaActiva?: string;
   busquedaInicial?: string;
   atajos?: { id: string; nombre: string }[];
+  ocultarAgotados?: boolean;
 }) {
   const { lineas, agregar, cantidadTotal } = useCarrito();
   const [existencias, setExistencias] = useState<MapaExistencias | null>(null);
@@ -51,8 +53,13 @@ export function ComprarTienda({
   const visibles = useMemo(() => {
     const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const q = sinTildes(busqueda.trim());
-    return productos.filter((p) => !q || sinTildes(p.nombre).includes(q));
-  }, [productos, busqueda]);
+    return productos.filter((p) => {
+      if (q && !sinTildes(p.nombre).includes(q)) return false;
+      // Con «ocultar agotados», sin existencia en ningún punto de retiro el producto no se muestra (los animales vivos se consultan por WhatsApp).
+      if (ocultarAgotados && existencias && p.tipo !== "animal_vivo" && puntosConStock(existencias, p.id, puntos).length === 0) return false;
+      return true;
+    });
+  }, [productos, busqueda, ocultarAgotados, existencias, puntos]);
 
   if (puntos.length === 0) {
     return (
@@ -160,7 +167,7 @@ export function ComprarTienda({
                   ) : existencias === null ? (
                     <p className="text-xs text-abyss-900/40">Revisando existencias…</p>
                   ) : opciones.length === 0 ? (
-                    <p className="text-xs font-semibold text-abyss-900/45">Agotado por ahora</p>
+                    <p className="inline-block rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-red-600">Fuera de stock</p>
                   ) : (
                     <>
                       {opciones.length > 1 && (

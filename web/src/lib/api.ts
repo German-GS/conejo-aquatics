@@ -57,6 +57,7 @@ export type SitioConfig = {
   mostrarBeneficios: boolean;
   mostrarMayoreo: boolean;
   heroMostrarTexto: boolean;
+  ocultarAgotados: boolean;
 };
 
 async function obtener<T>(path: string): Promise<T> {
@@ -106,6 +107,7 @@ export const SITIO_CONFIG_DEFECTO: SitioConfig = {
   mostrarBeneficios: true,
   mostrarMayoreo: true,
   heroMostrarTexto: true,
+  ocultarAgotados: false,
 };
 
 // Punto donde el cliente recoge su pedido: el local o un acuario en consignación.

@@ -29,6 +29,7 @@ export default async function ComprarPage({ searchParams }: { searchParams: Prom
           <ComprarTienda productos={productos} puntos={puntos} filtroNombre={nodo?.nombre}
             categoriaActiva={nodo?.id}
             busquedaInicial={q ?? ""}
+            ocultarAgotados={config.ocultarAgotados}
             atajos={atajos.map((a) => ({ id: a.id, nombre: a.nombre }))}
           />
         </div>

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, FindOperator, MoreThan, Repository } from 'typeorm';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InventarioItem } from '../inventario/inventario-item.entity.js';
 import { CategoriasService } from '../catalogo/categorias.service.js';
@@ -41,18 +41,24 @@ export class PublicoService {
     return this.sitioService.obtener();
   }
 
-  productos(categoriaId?: string) {
+  // Con «ocultar agotados» encendido en la configuración del sitio, los productos sin existencias no se publican.
+  private async soloConStock(): Promise<{ stock?: FindOperator<number> }> {
+    const sitio = await this.sitioService.obtener();
+    return sitio.ocultarAgotados ? { stock: MoreThan(0) } : {};
+  }
+
+  async productos(categoriaId?: string) {
     return this.itemRepo.find({
-      where: categoriaId ? { categoria: { id: categoriaId } } : {},
+      where: { ...(categoriaId ? { categoria: { id: categoriaId } } : {}), ...(await this.soloConStock()) },
       relations: { categoria: true, categoriasExtra: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });
   }
 
-  destacados() {
+  async destacados() {
     return this.itemRepo.find({
-      where: { destacado: true },
+      where: { destacado: true, ...(await this.soloConStock()) },
       relations: { categoria: true, categoriasExtra: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },

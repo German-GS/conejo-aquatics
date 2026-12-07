@@ -32,6 +32,7 @@ export type SitioConfig = {
   mostrarBeneficios: boolean;
   mostrarMayoreo: boolean;
   heroMostrarTexto: boolean;
+  ocultarAgotados: boolean;
   actualizadoEn: string;
 };
 
