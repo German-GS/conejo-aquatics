@@ -15,7 +15,7 @@ export type SitioConfig = {
   email: string;
   instagramUrl: string | null;
   facebookUrl: string | null;
-  heroImagenUrl: string | null;
+  heroImagenes: string[];
   avisos: string[];
   destacadosTitulo: string;
   aguaDulceTitulo: string;

@@ -68,9 +68,9 @@ export class SitioConfig {
 
   // --- Portada: foto del banner, barra de avisos, secciones de agua dulce y salada ---
 
-  // Ruta de la foto del banner (ej. /uploads/inventario/sitio-hero-….jpg). Null = la foto por defecto del sitio.
-  @Column({ type: 'varchar', length: 300, nullable: true })
-  heroImagenUrl: string | null;
+  // Fotos del carrusel del banner (rutas /uploads/inventario/sitio-hero-….jpg), en orden. Vacío = la foto por defecto.
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  heroImagenes: string[];
 
   @Column({
     type: 'jsonb',

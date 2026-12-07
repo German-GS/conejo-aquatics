@@ -21,8 +21,9 @@ function Campo({
   );
 }
 
-type ClaveImagen = "hero" | "dulce" | "salada";
-type CampoImagen = "heroImagenUrl" | "aguaDulceImagenUrl" | "aguaSaladaImagenUrl";
+type ClaveImagen = "dulce" | "salada";
+type CampoImagen = "aguaDulceImagenUrl" | "aguaSaladaImagenUrl";
+const MAX_HERO = 8;
 
 const SECCIONES_VISIBLES: { campo: keyof SitioConfig; label: string }[] = [
   { campo: "mostrarAvisos", label: "Barra de avisos (arriba de todo)" },
@@ -117,6 +118,97 @@ function FotoCampo({
         </div>
       </div>
       <p className="mt-1.5 text-xs text-abyss-900/45">JPG, PNG o WEBP, máximo 8 MB. Mejor horizontal y de buena calidad.</p>
+    </Campo>
+  );
+}
+
+// Carrusel del banner: varias fotos (hasta 8) que rotan solas en la portada. Se suben y quitan al instante.
+function CarruselHero({
+  fotos,
+  onCambio,
+  onError,
+}: {
+  fotos: string[];
+  onCambio: (fotos: string[]) => void;
+  onError: (msg: string) => void;
+}) {
+  const [ocupado, setOcupado] = useState(false);
+
+  async function subir(archivos: FileList | null) {
+    if (!archivos?.length) return;
+    setOcupado(true);
+    try {
+      let actuales = fotos;
+      for (const archivo of Array.from(archivos).slice(0, MAX_HERO - fotos.length)) {
+        const r = await api.upload<SitioConfig>("/configuracion/sitio/hero", archivo);
+        actuales = r.heroImagenes;
+        onCambio(actuales);
+      }
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : "No se pudo subir la foto.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function quitar(ruta: string) {
+    setOcupado(true);
+    try {
+      const r = await api.delete<SitioConfig>(`/configuracion/sitio/hero/${ruta.split("/").pop()}`);
+      onCambio(r.heroImagenes);
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : "No se pudo quitar la foto.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Campo label={`Fotos del banner (carrusel) — ${fotos.length} de ${MAX_HERO}`}>
+      <div className="flex flex-wrap gap-3">
+        {fotos.map((ruta, i) => (
+          <div key={ruta} className="group relative h-20 w-32 overflow-hidden rounded-xl bg-mist-100">
+            <img src={`${API_URL}${ruta}`} alt="" className="h-full w-full object-cover" />
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-abyss-900/70 px-1.5 text-[10px] font-bold text-white">
+              {i + 1}
+            </span>
+            <button
+              type="button"
+              disabled={ocupado}
+              aria-label="Quitar foto"
+              onClick={() => void quitar(ruta)}
+              className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1 text-abyss-900 opacity-0 transition group-hover:opacity-100 focus:opacity-100 disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+        {fotos.length < MAX_HERO && (
+          <label className="flex h-20 w-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-abyss-900/20 text-xs font-medium text-abyss-900/60 hover:bg-mist-100">
+            {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+            Agregar fotos
+            <input
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              disabled={ocupado}
+              className="hidden"
+              onChange={(e) => {
+                void subir(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-abyss-900/45">
+        {fotos.length === 0
+          ? "Sin fotos propias se muestra la foto de arrecife por defecto. "
+          : fotos.length === 1
+            ? "Con una sola foto no hay carrusel. "
+            : "Rotan en el orden que ves aquí, cada 6 segundos. "}
+        JPG, PNG o WEBP, máximo 8 MB cada una. Mejor horizontales y de buena calidad.
+      </p>
     </Campo>
   );
 }
@@ -225,12 +317,9 @@ export function SitioConfigForm() {
             Portada
           </div>
 
-          <FotoCampo
-            label="Foto del banner"
-            clave="hero"
-            campo="heroImagenUrl"
-            form={form}
-            onCambio={(u) => actualizar("heroImagenUrl", u)}
+          <CarruselHero
+            fotos={form.heroImagenes}
+            onCambio={(f) => actualizar("heroImagenes", f)}
             onError={setError}
           />
 

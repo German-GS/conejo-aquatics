@@ -7,6 +7,12 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.17.2 — 7 dic 2026 — Banner con carrusel de fotos
+- **Configuración → Página:** el banner ahora admite hasta 8 fotos (se pueden subir varias a la vez, quitar una por una y ven el orden). Con 2 o más, la portada las rota sola cada 6 segundos con fundido y puntos para navegar; con una queda fija; sin fotos propias se ve la de arrecife de siempre.
+- Backend: `POST /configuracion/sitio/hero` y `DELETE /configuracion/sitio/hero/:archivo`; se quita el campo `heroImagenUrl` (estaba vacío) y se agrega `heroImagenes`.
+- **Sitio público 1.18.1:** lee el carrusel; no rota si el visitante prefiere menos movimiento.
+- Orden al publicar: primero el paquete del Panel, después el sitio público.
+
 ## 1.17.1 — 7 dic 2026 — Personalizar la página pública desde el panel (y categorías rediseñadas)
 - **Configuración → Página** ahora permite cambiar: la foto del banner (con vista previa y «volver a la de por defecto»), los avisos de la barra superior, el título de destacados, y foto, título y texto de las secciones Agua dulce y Agua salada. También se puede mostrar u ocultar cada sección de la portada.
 - Backend: nuevos campos en la configuración del sitio y `POST/DELETE /configuracion/sitio/imagen/:clave` (hero, dulce, salada; JPG/PNG/WEBP hasta 8 MB). Sin cambios en nada más: si no se toca, la portada se ve igual.

@@ -36,7 +36,7 @@ export type SitioConfig = {
   email: string;
   instagramUrl: string | null;
   facebookUrl: string | null;
-  heroImagenUrl: string | null;
+  heroImagenes: string[];
   avisos: string[];
   destacadosTitulo: string;
   aguaDulceTitulo: string;
@@ -82,7 +82,7 @@ export const SITIO_CONFIG_DEFECTO: SitioConfig = {
   email: "hola@conejoaquatics.cr",
   instagramUrl: null,
   facebookUrl: null,
-  heroImagenUrl: null,
+  heroImagenes: [],
   avisos: ["Cuarentena garantizada", "Retiro en tienda", "Envíos en el GAM", "Mayoreo con factura"],
   destacadosTitulo: "Destacados de esta semana",
   aguaDulceTitulo: "Jardines acuáticos llenos de vida",

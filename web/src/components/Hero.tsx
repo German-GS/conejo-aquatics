@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
@@ -9,28 +10,79 @@ import arrecife from "../../public/img/hero-arrecife.jpg";
 // Hero con fotografía de arrecife a todo el ancho. El encabezado queda encima (por eso el margen negativo).
 // En escritorio el texto va a la izquierda sobre un degradado oscuro; en celular el mismo contenido
 // va dentro de un panel de vidrio sobre la foto.
+const SEGUNDOS = 6;
+
+// Fondo del hero: la foto de arrecife por defecto o, si se subieron fotos desde el panel, un carrusel que
+// cambia solo (fundido). Se pausa con la pestaña oculta y no rota si la persona prefiere menos movimiento.
+function FondoHero({ fotos }: { fotos: string[] }) {
+  const [actual, setActual] = useState(0);
+  const [pausado, setPausado] = useState(false);
+
+  useEffect(() => {
+    if (fotos.length < 2 || pausado) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setActual((i) => (i + 1) % fotos.length), SEGUNDOS * 1000);
+    return () => clearInterval(t);
+  }, [fotos.length, pausado]);
+
+  useEffect(() => {
+    const onVis = () => setPausado(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  if (fotos.length === 0) {
+    return (
+      <Image
+        src={arrecife}
+        alt="Acuario de arrecife con corales y peces de colores"
+        fill
+        priority
+        sizes="100vw"
+        className="-z-20 object-cover object-center"
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="absolute inset-0 -z-20" aria-hidden={fotos.length > 1}>
+        {fotos.map((ruta, i) => (
+          // Fotos subidas desde el panel: vienen de otro dominio, se sirven tal cual.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={ruta}
+            src={urlImagen(ruta) ?? ""}
+            alt="Portada de Conejo Aquatics"
+            fetchPriority={i === 0 ? "high" : "low"}
+            loading={i === 0 ? "eager" : "lazy"}
+            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+              i === actual ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))}
+      </div>
+      {fotos.length > 1 && (
+        <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 gap-2 lg:bottom-8 lg:left-auto lg:right-8 lg:translate-x-0">
+          {fotos.map((ruta, i) => (
+            <button
+              key={ruta}
+              type="button"
+              aria-label={`Ver foto ${i + 1}`}
+              onClick={() => setActual(i)}
+              className={`h-2 rounded-full transition-all ${i === actual ? "w-6 bg-white" : "w-2 bg-white/50 hover:bg-white/80"}`}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Hero({ config }: { config: SitioConfig }) {
   return (
     <section className="relative isolate -mt-20 overflow-hidden bg-ocean-800 text-white">
-      {config.heroImagenUrl ? (
-        // Foto subida desde el panel: viene de otro dominio, se sirve tal cual.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={urlImagen(config.heroImagenUrl) ?? ""}
-          alt="Portada de Conejo Aquatics"
-          fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
-        />
-      ) : (
-        <Image
-          src={arrecife}
-          alt="Acuario de arrecife con corales y peces de colores"
-          fill
-          priority
-          sizes="100vw"
-          className="-z-20 object-cover object-center"
-        />
-      )}
+      <FondoHero fotos={config.heroImagenes ?? []} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ocean-800/95 via-ocean-800/70 to-ocean-800/5 max-lg:bg-gradient-to-t max-lg:from-ocean-800/95 max-lg:via-ocean-800/45 max-lg:to-ocean-800/10" />
 
       <div className="relative mx-auto flex min-h-[620px] max-w-7xl flex-col justify-end px-5 pb-16 pt-32 lg:min-h-[680px] lg:justify-center lg:px-8 lg:pb-28">

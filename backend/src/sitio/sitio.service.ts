@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SitioConfig } from './sitio-config.entity.js';
@@ -70,6 +70,27 @@ export class SitioService {
     return guardada;
   }
 
+  // Carrusel del banner: varias fotos (máximo MAX_HERO), en el orden en que se suben.
+  async agregarFotoHero(nombre: string, contenido: Buffer): Promise<SitioConfig> {
+    const config = await this.obtener();
+    if ((config.heroImagenes ?? []).length >= MAX_HERO) {
+      throw new BadRequestException(`El carrusel admite máximo ${MAX_HERO} fotos. Quita una antes de subir otra.`);
+    }
+    await this.storage.guardar(nombre, contenido);
+    config.heroImagenes = [...(config.heroImagenes ?? []), `/uploads/inventario/${nombre}`];
+    return this.repo.save(config);
+  }
+
+  async quitarFotoHero(archivo: string): Promise<SitioConfig> {
+    const config = await this.obtener();
+    const ruta = (config.heroImagenes ?? []).find((r) => r.split('/').pop() === archivo);
+    if (!ruta) throw new NotFoundException('Esa foto no está en el carrusel.');
+    config.heroImagenes = config.heroImagenes.filter((r) => r !== ruta);
+    const guardada = await this.repo.save(config);
+    await this.borrarArchivo(ruta);
+    return guardada;
+  }
+
   // Quita la foto personalizada: la portada vuelve a la foto por defecto.
   async quitarImagen(clave: ClaveImagen): Promise<SitioConfig> {
     const config = await this.obtener();
@@ -87,10 +108,10 @@ export class SitioService {
   }
 }
 
-export const CLAVES_IMAGEN = ['hero', 'dulce', 'salada'] as const;
+export const MAX_HERO = 8;
+export const CLAVES_IMAGEN = ['dulce', 'salada'] as const;
 export type ClaveImagen = (typeof CLAVES_IMAGEN)[number];
 const CAMPO_IMAGEN = {
-  hero: 'heroImagenUrl',
   dulce: 'aguaDulceImagenUrl',
   salada: 'aguaSaladaImagenUrl',
 } as const satisfies Record<ClaveImagen, keyof SitioConfig>;
