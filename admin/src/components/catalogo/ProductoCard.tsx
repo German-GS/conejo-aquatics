@@ -16,8 +16,9 @@ export function ProductoCard({
 }) {
   // Si la imagen no carga (404), en vez del ícono roto del navegador con el
   // nombre encima se muestra un aviso claro.
-  const [fallo, setFallo] = useState(false);
-  const mostrarFoto = !!item.imagenUrl && !fotoPerdida && !fallo;
+  // Se guarda CUÁL foto falló (no un sí/no): si se sube otra, la tarjeta vuelve a intentar con la nueva.
+  const [urlFallida, setUrlFallida] = useState<string | null>(null);
+  const mostrarFoto = !!item.imagenUrl && !fotoPerdida && urlFallida !== item.imagenUrl;
 
   return (
     <button
@@ -29,7 +30,7 @@ export function ProductoCard({
           <img
             src={`${API_URL}${item.imagenUrl}`}
             alt=""
-            onError={() => setFallo(true)}
+            onError={() => setUrlFallida(item.imagenUrl)}
             className="h-full w-full object-cover transition-transform group-hover:scale-105"
           />
         ) : item.imagenUrl ? (

@@ -63,16 +63,18 @@ export default function CatalogoPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo cargar el catálogo.");
     }
-  }
-
-  useEffect(() => {
-    cargar();
+    // La lista de fotos perdidas se vuelve a pedir en cada recarga: así, al subir una foto nueva, la tarjeta
+    // deja de decir «Falta la foto» sin tener que recargar la página.
     if (puedeEditar) {
       api
         .get<{ id: string }[]>("/inventario/fotos-faltantes")
         .then((r) => setFotosPerdidas(new Set(r.map((x) => x.id))))
         .catch(() => {});
     }
+  }
+
+  useEffect(() => {
+    cargar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
