@@ -29,6 +29,8 @@ import {
   type Lote,
   type MovimientoInventario,
 } from "@/lib/inventario";
+import { SeccionesInput } from "./SeccionesInput";
+import { aplanarArbol, type NodoCategoria } from "@/lib/categorias";
 import { IngresarLoteModal } from "./IngresarLoteModal";
 import { MortalidadModal } from "./MortalidadModal";
 import { IngresoStockModal } from "./IngresoStockModal";
@@ -71,6 +73,31 @@ export function DetalleItemDrawer({
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const inputFotoRef = useRef<HTMLInputElement>(null);
   const [fotoRota, setFotoRota] = useState(false);
+  const [opcionesSecc, setOpcionesSecc] = useState<ReturnType<typeof aplanarArbol>>([]);
+  const [guardandoSecc, setGuardandoSecc] = useState(false);
+  const [seccGuardada, setSeccGuardada] = useState(false);
+
+  useEffect(() => {
+    api.get<NodoCategoria[]>("/categorias").then((a) => setOpcionesSecc(aplanarArbol(a))).catch(() => undefined);
+  }, []);
+
+  // Se guarda solo al cambiar las tarjetas; si falla, se vuelve a cargar lo que hay guardado.
+  async function guardarSecciones(ids: string[]) {
+    setGuardandoSecc(true);
+    setSeccGuardada(false);
+    setError(null);
+    try {
+      await api.patch(`/inventario/${item.id}`, { categoriaId: ids[0] ?? null, categoriasExtraIds: ids.slice(1) });
+      setSeccGuardada(true);
+      setTimeout(() => setSeccGuardada(false), 2500);
+      refrescar();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudieron guardar las secciones.");
+      cargarTodo();
+    } finally {
+      setGuardandoSecc(false);
+    }
+  }
 
   const esAnimal = itemActual.tipo === "animal_vivo";
 
@@ -286,6 +313,21 @@ export function DetalleItemDrawer({
                 </span>
               )}
             </span>
+          </div>
+
+          <div className="mb-6">
+            <div className="mb-1.5 flex items-center justify-between">
+              <h3 className="font-display text-sm font-bold text-abyss-900">Secciones del sitio</h3>
+              {guardandoSecc && <span className="flex items-center gap-1 text-xs text-abyss-900/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Guardando…</span>}
+              {seccGuardada && <span className="flex items-center gap-1 text-xs font-medium text-seafoam-600"><CheckCircle2 className="h-3.5 w-3.5" /> Guardado</span>}
+            </div>
+            <SeccionesInput
+              opciones={opcionesSecc}
+              ids={[...(itemActual.categoria ? [itemActual.categoria.id] : []), ...(itemActual.categoriasExtra?.map((c) => c.id) ?? [])]}
+              disabled={!puedeEditar}
+              ocupado={guardandoSecc}
+              onChange={guardarSecciones}
+            />
           </div>
 
           {itemActual.descripcion && (

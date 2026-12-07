@@ -7,6 +7,11 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.19.2 — 7 dic 2026 — Secciones con tarjetas, borrar secciones sin trabas y Reclasificar con botón claro
+- **Secciones del producto como tarjetas:** en el detalle del producto (se guarda solo, con aviso «Guardado») y en su formulario, un campo donde se escribe o elige y con Enter o coma se agrega la sección; la primera es la principal y las demás son «también aparece en». Reemplaza el selector y la lista de extras.
+- **Borrar una sección ya no pide reclasificar antes:** sus productos pasan a otra sección que tengan o a «Sin clasificar». Si la sección tiene subsecciones, estas se mueven o borran primero.
+- **Catálogo → Reclasificar:** un solo botón «Guardar cambios en N productos» que aplica todo lo elegido a la vez y confirma con un aviso; avisa cuando hay productos marcados que la búsqueda no deja ver y permite desmarcarlos.
+
 ## 1.19.1 — 7 dic 2026 — Catálogo: la foto recién subida se ve sin recargar
 - En el Catálogo, una tarjeta ya no sigue diciendo «Falta la foto» después de subirle una foto nueva: la lista de fotos perdidas se vuelve a pedir en cada recarga y la tarjeta reintenta con la foto nueva. Solo cambia el admin.
 

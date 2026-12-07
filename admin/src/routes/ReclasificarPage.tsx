@@ -92,17 +92,41 @@ export default function ReclasificarPage() {
     return [...m];
   }, [items, seleccion]);
 
-  async function aplicar(cuerpo: { categoriaId?: string | null; agregar?: string[]; quitar?: string[] }, texto: string) {
+  const nombreSeccion = (id: string) => opciones.find((o) => o.id === id)?.etiqueta.replace(/^[— ]+/, "") ?? "";
+  const hayCambios = !!principal || !!agregar || !!quitar;
+  const ocultos = useMemo(() => {
+    const v = new Set(visibles.map((i) => i.id));
+    return [...seleccion].filter((id) => !v.has(id)).length;
+  }, [seleccion, visibles]);
+
+  function soltarOcultos() {
+    const v = new Set(visibles.map((i) => i.id));
+    setSeleccion((s) => new Set([...s].filter((id) => v.has(id))));
+  }
+
+  // Un solo botón: aplica a la vez todo lo que se eligió en los tres campos.
+  async function guardar() {
+    const cuerpo: { categoriaId?: string | null; agregar?: string[]; quitar?: string[] } = {};
+    if (principal) cuerpo.categoriaId = principal === "__ninguna" ? null : principal;
+    if (agregar) cuerpo.agregar = [agregar];
+    if (quitar) cuerpo.quitar = [quitar];
+    const cambios = [
+      principal && `sección principal → ${principal === "__ninguna" ? "Sin clasificar" : nombreSeccion(principal)}`,
+      agregar && `agregada «${nombreSeccion(agregar)}»`,
+      quitar && `quitada «${extrasDeSeleccion.find(([id]) => id === quitar)?.[1] ?? ""}»`,
+    ].filter(Boolean);
     setAplicando(true);
     setError(null);
     setAviso(null);
     try {
       const r = await api.patch<{ actualizados: number }>("/inventario/clasificar", { itemIds: [...seleccion], ...cuerpo });
       await cargar();
-      setAviso(`${texto} (${r.actualizados} producto${r.actualizados === 1 ? "" : "s"}).`);
+      setAviso(`Guardado: ${cambios.join(" · ")} en ${r.actualizados} producto${r.actualizados === 1 ? "" : "s"}.`);
       setPrincipal("");
       setAgregar("");
       setQuitar("");
+      setSeleccion(new Set());
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo reclasificar.");
     } finally {
@@ -112,7 +136,7 @@ export default function ReclasificarPage() {
 
   const n = seleccion.size;
   const boton =
-    "rounded-xl bg-ocean-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ocean-800 disabled:cursor-not-allowed disabled:opacity-40";
+    "rounded-xl bg-ocean-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-ocean-800 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <div className="space-y-5">
@@ -170,51 +194,50 @@ export default function ReclasificarPage() {
         <p className="mb-3 text-sm font-semibold text-abyss-900">
           {n > 0 ? `${n} producto${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"}` : "Marcá uno o más productos para aplicar cambios"}
         </p>
+        {ocultos > 0 && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-700">
+            {ocultos} de los marcados no se ven con la búsqueda o filtro actual y también recibirían el cambio.
+            <button onClick={soltarOcultos} className="font-semibold underline">Desmarcar los que no se ven</button>
+          </p>
+        )}
         <div className="grid gap-3 lg:grid-cols-3">
-          <div className="flex gap-2">
-            <select value={principal} onChange={(e) => setPrincipal(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Sección principal">
-              <option value="">Cambiar sección principal a…</option>
-              <option value="__ninguna">(Sin clasificar)</option>
-              {opciones.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.etiqueta}
-                </option>
-              ))}
-            </select>
-            <button
-              disabled={n === 0 || !principal || aplicando}
-              onClick={() => aplicar({ categoriaId: principal === "__ninguna" ? null : principal }, "Sección principal cambiada")}
-              className={boton}
-            >
-              {aplicando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
-            </button>
-          </div>
-          <div className="flex gap-2">
-            <select value={agregar} onChange={(e) => setAgregar(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Agregar a otra sección">
-              <option value="">También agregar a…</option>
-              {opciones.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.etiqueta}
-                </option>
-              ))}
-            </select>
-            <button disabled={n === 0 || !agregar || aplicando} onClick={() => aplicar({ agregar: [agregar] }, "Sección agregada")} className={boton}>
-              Agregar
-            </button>
-          </div>
-          <div className="flex gap-2">
-            <select value={quitar} onChange={(e) => setQuitar(e.target.value)} disabled={n === 0 || extrasDeSeleccion.length === 0} className={inputClase} aria-label="Quitar de una sección">
-              <option value="">{extrasDeSeleccion.length === 0 ? "Sin secciones extra que quitar" : "Quitar de la sección…"}</option>
-              {extrasDeSeleccion.map(([id, nombre]) => (
-                <option key={id} value={id}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
-            <button disabled={n === 0 || !quitar || aplicando} onClick={() => aplicar({ quitar: [quitar] }, "Sección quitada")} className={boton}>
-              Quitar
-            </button>
-          </div>
+          <select value={principal} onChange={(e) => setPrincipal(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Sección principal">
+            <option value="">Cambiar sección principal a…</option>
+            <option value="__ninguna">(Sin clasificar)</option>
+            {opciones.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.etiqueta}
+              </option>
+            ))}
+          </select>
+          <select value={agregar} onChange={(e) => setAgregar(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Agregar a otra sección">
+            <option value="">También agregar a…</option>
+            {opciones.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.etiqueta}
+              </option>
+            ))}
+          </select>
+          <select value={quitar} onChange={(e) => setQuitar(e.target.value)} disabled={n === 0 || extrasDeSeleccion.length === 0} className={inputClase} aria-label="Quitar de una sección">
+            <option value="">{extrasDeSeleccion.length === 0 ? "Sin secciones extra que quitar" : "Quitar de la sección…"}</option>
+            {extrasDeSeleccion.map(([id, nombre]) => (
+              <option key={id} value={id}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button disabled={n === 0 || !hayCambios || aplicando} onClick={guardar} className={boton}>
+            {aplicando ? (
+              <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Guardando…</span>
+            ) : (
+              `Guardar cambios en ${n} producto${n === 1 ? "" : "s"}`
+            )}
+          </button>
+          <span className="text-xs text-abyss-900/50">
+            {n === 0 ? "Marcá productos en la tabla." : !hayCambios ? "Elegí al menos un cambio arriba y pulsá Guardar." : "Se aplican todos los cambios elegidos a la vez."}
+          </span>
         </div>
       </div>
 

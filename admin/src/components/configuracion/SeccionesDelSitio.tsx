@@ -123,7 +123,7 @@ export function SeccionesDelSitio() {
       {eliminar && (
         <ConfirmDialog
           title={`¿Eliminar "${eliminar.nombre}"?`}
-          message="Si tiene subsecciones o productos clasificados ahí, primero hay que moverlos."
+          message="Los productos que estén en esta sección no se borran: pasan a otra sección donde ya aparezcan o quedan «Sin clasificar» hasta que les asignes una. Si tiene subsecciones, primero hay que borrarlas o moverlas."
           confirmLabel="Eliminar"
           loading={eliminando}
           error={errorEliminar}

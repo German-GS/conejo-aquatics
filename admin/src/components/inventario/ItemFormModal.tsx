@@ -11,6 +11,7 @@ import {
   type TipoItem,
   type UnidadMedida,
 } from "@/lib/inventario";
+import { SeccionesInput } from "./SeccionesInput";
 import { aplanarArbol, type NodoCategoria } from "@/lib/categorias";
 import { Modal } from "@/components/Modal";
 import { Interruptor } from "@/components/Interruptor";
@@ -401,68 +402,17 @@ export function ItemFormModal({
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
-            Sección del sitio
+            Secciones del sitio <span className="font-normal text-abyss-900/45">(se administran en Configuración → Página)</span>
           </label>
-          <div className="relative">
-            <select
-              disabled={!!creado}
-              value={categoriaId}
-              onChange={(e) => setCategoriaId(e.target.value)}
-              className="w-full appearance-none rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 pr-9 text-sm text-abyss-900 outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20 disabled:opacity-60"
-            >
-              <option value="">Sin clasificar</option>
-              {opcionesCategoria?.map((opcion) => (
-                <option key={opcion.id} value={opcion.id}>
-                  {opcion.etiqueta}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
-          </div>
-          <p className="mt-1.5 text-xs text-abyss-900/40">
-            Define dónde aparece en el navbar de la tienda en línea —
-            se administran en Configuración → Página.
-          </p>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
-            También aparece en <span className="font-normal text-abyss-900/45">(otras secciones, opcional)</span>
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {extrasIds.map((id) => {
-              const op = opcionesCategoria?.find((o) => o.id === id);
-              return (
-                <span key={id} className="inline-flex items-center gap-1 rounded-full bg-ocean-700/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-ocean-700">
-                  {op?.etiqueta.replace(/^[— ]+/, "") ?? "Sección"}
-                  <button
-                    type="button"
-                    aria-label="Quitar sección"
-                    disabled={!!creado}
-                    onClick={() => setExtrasIds((l) => l.filter((x) => x !== id))}
-                    className="rounded-full p-0.5 hover:bg-ocean-700/15"
-                  >
-                    ×
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-          <select
-            value=""
+          <SeccionesInput
+            opciones={opcionesCategoria ?? []}
+            ids={[...(categoriaId ? [categoriaId] : []), ...extrasIds]}
             disabled={!!creado || !opcionesCategoria}
-            onChange={(e) => e.target.value && setExtrasIds((l) => [...l, e.target.value])}
-            className="mt-2 w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white"
-          >
-            <option value="">Agregar otra sección…</option>
-            {opcionesCategoria
-              ?.filter((o) => o.id !== categoriaId && !extrasIds.includes(o.id))
-              .map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.etiqueta}
-                </option>
-              ))}
-          </select>
+            onChange={(ids) => {
+              setCategoriaId(ids[0] ?? "");
+              setExtrasIds(ids.slice(1));
+            }}
+          />
         </div>
 
         {!editando && (

@@ -154,17 +154,24 @@ export class CategoriasService {
       );
     }
 
-    const tieneItems = await this.itemRepo.exists({
-      where: { categoria: { id } },
-    });
-    if (tieneItems) {
-      throw new BadRequestException(
-        'Hay productos del inventario clasificados en esta categoría — reclasificalos antes de borrarla.',
-      );
-    }
-
+    // Los productos NO bloquean el borrado ni se pierden: si la sección era su principal pasan a la siguiente
+    // sección donde ya aparecían o, si no tenían otra, quedan «sin clasificar» hasta que se les asigne una.
+    // (Como extra, el vínculo se quita solo al borrar la sección.)
     const nombre = categoria.nombre;
-    await this.categoriaRepo.remove(categoria);
+    const afectados = await this.itemRepo.manager.transaction(async (manager) => {
+      const items = await manager.getRepository(InventarioItem).find({
+        where: { categoria: { id } },
+        relations: { categoria: true, categoriasExtra: true },
+      });
+      for (const item of items) {
+        const restantes = (item.categoriasExtra ?? []).filter((c) => c.id !== id);
+        item.categoria = restantes[0] ?? null;
+        item.categoriasExtra = restantes.slice(1);
+      }
+      if (items.length > 0) await manager.getRepository(InventarioItem).save(items);
+      await manager.getRepository(Categoria).remove(categoria);
+      return items.length;
+    });
     await this.actividad.registrar({
       usuarioId,
       area: 'catalogo',
@@ -172,7 +179,7 @@ export class CategoriasService {
       entidadTipo: 'categoria',
       entidadId: id,
       entidadNombre: nombre,
-      descripcion: `Eliminó la sección «${nombre}».`,
+      descripcion: `Eliminó la sección «${nombre}»${afectados > 0 ? ` (${afectados} producto${afectados === 1 ? '' : 's'} pasaron a su siguiente sección o quedaron sin clasificar)` : ''}.`,
     });
   }
 
