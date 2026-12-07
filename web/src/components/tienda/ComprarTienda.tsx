@@ -2,35 +2,38 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Leaf, MapPin, Search, ShoppingCart, Store } from "lucide-react";
+import { Leaf, MapPin, Search, ShoppingCart } from "lucide-react";
 import { formatColones } from "@/lib/format";
 import { useCarrito } from "@/lib/carrito";
-import { publico, urlImagen, type Disponibilidad, type ProductoPublico, type PuntoRetiro } from "@/lib/api";
+import { publico, urlImagen, type ProductoPublico, type PuntoRetiro } from "@/lib/api";
+import { armarMapa, puntoPrincipal, puntosConStock, type MapaExistencias } from "@/lib/existencias";
 
 export function ComprarTienda({
   productos,
   puntos,
   filtroNombre,
+  categoriaActiva,
+  atajos = [],
 }: {
   productos: ProductoPublico[];
   puntos: PuntoRetiro[];
   filtroNombre?: string;
+  categoriaActiva?: string;
+  atajos?: { id: string; nombre: string }[];
 }) {
   const { lineas, agregar, cantidadTotal } = useCarrito();
-  const [puntoId, setPuntoId] = useState(puntos[0]?.id ?? "");
-  const [disponibilidad, setDisponibilidad] = useState<Map<string, number> | null>(null);
+  const [existencias, setExistencias] = useState<MapaExistencias | null>(null);
+  const [eleccion, setEleccion] = useState<Record<string, string>>({});
   const [busqueda, setBusqueda] = useState("");
+  const principal = puntoPrincipal(puntos);
 
   useEffect(() => {
-    if (!puntoId) return;
-    setDisponibilidad(null);
     publico
-      .disponibilidad(puntoId)
-      .then((filas: Disponibilidad[]) => setDisponibilidad(new Map(filas.map((f) => [f.itemId, f.disponible]))))
-      .catch(() => setDisponibilidad(new Map()));
-  }, [puntoId]);
+      .existencias()
+      .then((filas) => setExistencias(armarMapa(filas)))
+      .catch(() => setExistencias(new Map()));
+  }, []);
 
-  const punto = puntos.find((p) => p.id === puntoId);
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return productos.filter((p) => !q || p.nombre.toLowerCase().includes(q));
@@ -50,6 +53,10 @@ export function ComprarTienda({
         <h1 className="text-3xl font-bold text-abyss-900" style={{ fontFamily: "var(--font-display)" }}>
           Comprá en línea y retirá en tienda
         </h1>
+        <p className="mt-2 max-w-2xl text-abyss-900/65">
+          Retirás en nuestro local y pagás al retirar. Algunos productos también se pueden retirar en acuarios aliados:
+          ahí vas a ver la opción para elegir dónde.
+        </p>
         {filtroNombre && (
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ocean-700 ring-1 ring-abyss-900/10">
             Categoría: {filtroNombre}
@@ -58,39 +65,33 @@ export function ComprarTienda({
             </Link>
           </p>
         )}
-        <p className="mt-2 max-w-2xl text-abyss-900/65">
-          Elegí dónde querés retirar. Te mostramos lo que tiene en existencia ese punto. Pagás al retirar.
-        </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {puntos.map((p) => {
-          const activo = p.id === puntoId;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPuntoId(p.id)}
-              aria-pressed={activo}
-              className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-colors ${
-                activo
-                  ? "border-turquoise-500 bg-white shadow-md shadow-turquoise-500/10"
-                  : "border-abyss-900/10 bg-white/70 hover:bg-white"
+      {atajos.length > 0 && (
+        <nav aria-label="Categorías" className="-mt-2 flex flex-wrap gap-2">
+          <Link
+            href="/comprar"
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition ${
+              !categoriaActiva ? "bg-ocean-700 text-white ring-ocean-700" : "bg-white text-abyss-900/70 ring-abyss-900/10 hover:bg-mist-100"
+            }`}
+          >
+            Todo
+          </Link>
+          {atajos.map((a) => (
+            <Link
+              key={a.id}
+              href={`/comprar?categoria=${a.id}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition ${
+                a.id === categoriaActiva
+                  ? "bg-ocean-700 text-white ring-ocean-700"
+                  : "bg-white text-abyss-900/70 ring-abyss-900/10 hover:bg-mist-100"
               }`}
             >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-turquoise-500/10 text-ocean-700">
-                {p.tipo === "propia" ? <Store className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-semibold text-abyss-900">{p.nombre}</span>
-                <span className="block truncate text-xs text-abyss-900/55">
-                  {p.direccion ?? (p.tipo === "propia" ? "Local principal" : "Punto de retiro")}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              {a.nombre}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="relative w-full max-w-sm">
@@ -114,9 +115,20 @@ export function ComprarTienda({
       <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
         {visibles.map((p) => {
           const esVivo = p.tipo === "animal_vivo";
-          const disponible = disponibilidad?.get(p.id) ?? 0;
-          const enCarrito = lineas.find((l) => l.itemId === p.id)?.cantidad ?? 0;
-          const puedeAgregar = !esVivo && disponibilidad !== null && enCarrito < disponible;
+          const enLinea = lineas.find((l) => l.itemId === p.id);
+          const enCarrito = enLinea?.cantidad ?? 0;
+          // Puntos donde se puede retirar con existencias (el local y, si el producto lo permite, acuarios).
+          const opciones = existencias ? puntosConStock(existencias, p.id, puntos) : [];
+          const puntoId =
+            eleccion[p.id] && opciones.some((o) => o.id === eleccion[p.id])
+              ? eleccion[p.id]
+              : enLinea?.ubicacionId && opciones.some((o) => o.id === enLinea.ubicacionId)
+                ? enLinea.ubicacionId
+                : opciones[0]?.id;
+          const punto = opciones.find((o) => o.id === puntoId);
+          const disponible = (puntoId && existencias?.get(p.id)?.get(puntoId)) || 0;
+          const enCarritoAqui = enLinea && (enLinea.ubicacionId ?? principal?.id) === puntoId ? enCarrito : 0;
+          const puedeAgregar = !esVivo && existencias !== null && enCarritoAqui < disponible;
           return (
             <div key={p.id} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-abyss-900/5">
               <div className="flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-mist-100 to-turquoise-100/40 text-5xl">
@@ -134,31 +146,53 @@ export function ComprarTienda({
                     <p className="flex items-center gap-1.5 text-xs text-seafoam-600">
                       <Leaf className="h-3.5 w-3.5" /> Consultanos por WhatsApp
                     </p>
-                  ) : disponibilidad === null ? (
+                  ) : existencias === null ? (
                     <p className="text-xs text-abyss-900/40">Revisando existencias…</p>
-                  ) : disponible <= 0 ? (
-                    <p className="text-xs font-semibold text-abyss-900/45">Sin existencias en este punto</p>
+                  ) : opciones.length === 0 ? (
+                    <p className="text-xs font-semibold text-abyss-900/45">Agotado por ahora</p>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={!puedeAgregar}
-                      onClick={() =>
-                        agregar({
-                          itemId: p.id,
-                          nombre: p.nombre,
-                          precioDetalle: Number(p.precioDetalle),
-                          imagenUrl: p.imagenUrl,
-                        })
-                      }
-                      className="w-full rounded-xl bg-ocean-700 py-2 text-sm font-semibold text-white transition-colors hover:bg-ocean-800 disabled:bg-abyss-900/15 disabled:text-abyss-900/50"
-                    >
-                      {enCarrito > 0 ? `En tu carrito: ${enCarrito} · sumar 1` : "Agregar al carrito"}
-                    </button>
-                  )}
-                  {!esVivo && disponibilidad !== null && disponible > 0 && (
-                    <p className="mt-1.5 text-[11px] text-abyss-900/45">
-                      Quedan {disponible} en {punto?.nombre ?? "este punto"}
-                    </p>
+                    <>
+                      {opciones.length > 1 && (
+                        <label className="mb-2 block">
+                          <span className="mb-1 flex items-center gap-1 text-[11px] font-medium text-abyss-900/55">
+                            <MapPin className="h-3 w-3" /> Retirar en
+                          </span>
+                          <select
+                            value={puntoId}
+                            onChange={(e) => setEleccion((m) => ({ ...m, [p.id]: e.target.value }))}
+                            className="w-full rounded-lg border border-abyss-900/10 bg-white py-1.5 pl-2.5 pr-7 text-xs font-medium text-abyss-900 outline-none focus:border-turquoise-500"
+                          >
+                            {opciones.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.nombre}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!puedeAgregar}
+                        onClick={() =>
+                          agregar({
+                            itemId: p.id,
+                            nombre: p.nombre,
+                            precioDetalle: Number(p.precioDetalle),
+                            imagenUrl: p.imagenUrl,
+                            ubicacionId: puntoId,
+                            retiroConsignacion: p.retiroConsignacion ?? false,
+                          })
+                        }
+                        className="w-full rounded-xl bg-ocean-700 py-2 text-sm font-semibold text-white transition-colors hover:bg-ocean-800 disabled:bg-abyss-900/15 disabled:text-abyss-900/50"
+                      >
+                        {enCarritoAqui > 0 ? `En tu carrito: ${enCarritoAqui} · sumar 1` : "Agregar al carrito"}
+                      </button>
+                      <p className="mt-1.5 text-[11px] text-abyss-900/45">
+                        {opciones.length > 1 || !punto?.esPrincipal
+                          ? `Quedan ${disponible} en ${punto?.nombre}`
+                          : "Retiro en el local"}
+                      </p>
+                    </>
                   )}
                 </div>
               </div>
@@ -166,7 +200,20 @@ export function ComprarTienda({
           );
         })}
         {visibles.length === 0 && (
-          <p className="col-span-full py-10 text-center text-sm text-abyss-900/55">No encontramos productos con ese nombre.</p>
+          <p className="col-span-full py-10 text-center text-sm text-abyss-900/55">
+            {busqueda.trim() ? (
+              "No encontramos productos con ese nombre."
+            ) : filtroNombre ? (
+              <>
+                Todavía no hay productos en {filtroNombre}.{" "}
+                <Link href="/comprar" className="font-semibold text-ocean-700 underline-offset-2 hover:underline">
+                  Ver todo el catálogo
+                </Link>
+              </>
+            ) : (
+              "No hay productos disponibles por ahora."
+            )}
+          </p>
         )}
       </div>
     </div>

@@ -107,6 +107,7 @@ export class InventarioService {
         stock: true,
         imagenUrl: true,
         destacado: true,
+        retiroConsignacion: true,
         promoLleve: true,
         promoRegalo: true,
         categoria: { id: true, nombre: true, slug: true },
@@ -167,6 +168,7 @@ export class InventarioService {
       stock: 0,
       categoria,
       destacado: dto.destacado ?? false,
+      retiroConsignacion: dto.retiroConsignacion ?? false,
       ...promocionDe(dto.promoLleve, dto.promoRegalo),
       creadoPor: { id: creadoPorId } as InventarioItem['creadoPor'],
     });
@@ -230,6 +232,7 @@ export class InventarioService {
       item.precioAcuario = dto.precioAcuario != null ? dto.precioAcuario.toString() : null;
     }
     if (dto.destacado !== undefined) item.destacado = dto.destacado;
+    if (dto.retiroConsignacion !== undefined) item.retiroConsignacion = dto.retiroConsignacion;
     if (dto.promoLleve !== undefined || dto.promoRegalo !== undefined) {
       Object.assign(
         item,

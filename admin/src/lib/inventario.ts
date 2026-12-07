@@ -32,6 +32,8 @@ export type InventarioItem = {
   stock: number;
   categoria: { id: string; nombre: string; slug: string } | null;
   destacado: boolean;
+  // Se puede retirar también en los acuarios de consignación (tienda en línea).
+  retiroConsignacion: boolean;
   // Promoción al por mayor: por cada `promoLleve` unidades se regalan `promoRegalo`.
   promoLleve: number | null;
   promoRegalo: number | null;

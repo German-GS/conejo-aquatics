@@ -52,6 +52,10 @@ export class CrearItemDto {
   @IsBoolean()
   destacado?: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  retiroConsignacion?: boolean;
+
   // Promoción al por mayor: «lleve N, regalan M». Las dos juntas o ninguna (null las quita).
   @IsOptional()
   @IsInt()

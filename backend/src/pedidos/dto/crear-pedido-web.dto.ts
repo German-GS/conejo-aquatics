@@ -24,6 +24,12 @@ export class LineaPedidoWebDto {
   @IsPositive({ message: 'La cantidad tiene que ser al menos 1.' })
   @Max(500, { message: 'Para una cantidad tan grande escribinos por WhatsApp.' })
   cantidad: number;
+
+  // Dónde se retira esta línea. Sin él va al punto del pedido (el local). Solo los productos marcados
+  // «se retira en consignación» pueden ir a un acuario.
+  @IsOptional()
+  @IsUUID()
+  ubicacionId?: string;
 }
 
 export class CrearPedidoWebDto {

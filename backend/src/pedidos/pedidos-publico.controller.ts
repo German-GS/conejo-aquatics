@@ -13,6 +13,12 @@ export class PedidosPublicoController {
     return this.pedidos.puntosRetiro();
   }
 
+  // Existencias de todos los puntos en una sola llamada (para el catálogo).
+  @Get('existencias')
+  existencias() {
+    return this.pedidos.existencias();
+  }
+
   @Get('disponibilidad/:ubicacionId')
   disponibilidad(@Param('ubicacionId', ParseUUIDPipe) ubicacionId: string) {
     return this.pedidos.disponibilidad(ubicacionId);

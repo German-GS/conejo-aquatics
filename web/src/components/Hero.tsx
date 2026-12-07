@@ -14,7 +14,8 @@ const SEGUNDOS = 6;
 
 // Fondo del hero: la foto de arrecife por defecto o, si se subieron fotos desde el panel, un carrusel que
 // cambia solo (fundido). Se pausa con la pestaña oculta y no rota si la persona prefiere menos movimiento.
-function FondoHero({ fotos }: { fotos: string[] }) {
+// natural: el banner marca su propia altura (la de la foto) en lugar de llenar un alto fijo; no se recorta.
+function FondoHero({ fotos, natural = false }: { fotos: string[]; natural?: boolean }) {
   const [actual, setActual] = useState(0);
   const [pausado, setPausado] = useState(false);
 
@@ -46,7 +47,7 @@ function FondoHero({ fotos }: { fotos: string[] }) {
 
   return (
     <>
-      <div className="absolute inset-0 -z-20" aria-hidden={fotos.length > 1}>
+      <div className={natural ? "relative" : "absolute inset-0 -z-20"} aria-hidden={fotos.length > 1 && !natural}>
         {fotos.map((ruta, i) => (
           // Fotos subidas desde el panel: vienen de otro dominio, se sirven tal cual.
           // eslint-disable-next-line @next/next/no-img-element
@@ -56,7 +57,7 @@ function FondoHero({ fotos }: { fotos: string[] }) {
             alt="Portada de Conejo Aquatics"
             fetchPriority={i === 0 ? "high" : "low"}
             loading={i === 0 ? "eager" : "lazy"}
-            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+            className={`${natural && i === 0 ? "relative block h-auto w-full" : "absolute inset-0 h-full w-full object-cover object-center"} transition-opacity duration-1000 ${
               i === actual ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -80,9 +81,19 @@ function FondoHero({ fotos }: { fotos: string[] }) {
 }
 
 export function Hero({ config }: { config: SitioConfig }) {
+  const fotos = config.heroImagenes ?? [];
+  // Banner con diseño propio: solo la(s) foto(s), completas, debajo del menú.
+  if (fotos.length > 0 && !config.heroMostrarTexto) {
+    return (
+      <section className="relative isolate overflow-hidden bg-ocean-800">
+        <FondoHero fotos={fotos} natural />
+      </section>
+    );
+  }
+
   return (
     <section className="relative isolate -mt-20 overflow-hidden bg-ocean-800 text-white">
-      <FondoHero fotos={config.heroImagenes ?? []} />
+      <FondoHero fotos={fotos} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ocean-800/95 via-ocean-800/70 to-ocean-800/5 max-lg:bg-gradient-to-t max-lg:from-ocean-800/95 max-lg:via-ocean-800/45 max-lg:to-ocean-800/10" />
 
       <div className="relative mx-auto flex min-h-[620px] max-w-7xl flex-col justify-end px-5 pb-16 pt-32 lg:min-h-[680px] lg:justify-center lg:px-8 lg:pb-28">

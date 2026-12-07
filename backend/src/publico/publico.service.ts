@@ -18,6 +18,7 @@ const CAMPOS_PUBLICOS = {
   stock: true,
   imagenUrl: true,
   destacado: true,
+  retiroConsignacion: true,
   categoria: { id: true, nombre: true, slug: true },
 } as const;
 

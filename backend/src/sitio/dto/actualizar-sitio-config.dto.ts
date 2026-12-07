@@ -128,4 +128,8 @@ export class ActualizarSitioConfigDto {
   @IsOptional()
   @IsBoolean()
   mostrarMayoreo?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  heroMostrarTexto?: boolean;
 }

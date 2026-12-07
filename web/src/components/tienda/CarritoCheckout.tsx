@@ -7,15 +7,16 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { formatColones } from "@/lib/format";
 import { useCarrito } from "@/lib/carrito";
 import { ErrorApi, publico, urlImagen, type PuntoRetiro } from "@/lib/api";
+import { armarMapa, puntoPrincipal, puntosConStock, type MapaExistencias } from "@/lib/existencias";
 
 const campo =
   "w-full rounded-xl border border-abyss-900/10 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:ring-2 focus:ring-turquoise-500/20";
 
 export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
   const router = useRouter();
-  const { listo, lineas, subtotal, cambiarCantidad, quitar, vaciar } = useCarrito();
-  const [puntoId, setPuntoId] = useState(puntos[0]?.id ?? "");
-  const [disponibilidad, setDisponibilidad] = useState<Map<string, number> | null>(null);
+  const { listo, lineas, subtotal, cambiarCantidad, quitar, cambiarPunto, vaciar } = useCarrito();
+  const principal = puntoPrincipal(puntos);
+  const [existencias, setExistencias] = useState<MapaExistencias | null>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [email, setEmail] = useState("");
@@ -24,18 +25,21 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!puntoId) return;
-    setDisponibilidad(null);
     publico
-      .disponibilidad(puntoId)
-      .then((filas) => setDisponibilidad(new Map(filas.map((f) => [f.itemId, f.disponible]))))
-      .catch(() => setDisponibilidad(new Map()));
-  }, [puntoId]);
+      .existencias()
+      .then((filas) => setExistencias(armarMapa(filas)))
+      .catch(() => setExistencias(new Map()));
+  }, []);
 
-  // Líneas que el punto elegido no puede cubrir (hay que bajar la cantidad o cambiar de punto).
-  const faltantes = lineas.filter((l) => disponibilidad !== null && l.cantidad > (disponibilidad.get(l.itemId) ?? 0));
-  const puedeEnviar = lineas.length > 0 && disponibilidad !== null && faltantes.length === 0 && !enviando;
-  const punto = puntos.find((p) => p.id === puntoId);
+  const puntoDe = (l: (typeof lineas)[number]) => l.ubicacionId ?? principal?.id ?? "";
+  const nombrePunto = (id: string) => puntos.find((p) => p.id === id)?.nombre ?? "este punto";
+  const hayEn = (l: (typeof lineas)[number]) => existencias?.get(l.itemId)?.get(puntoDe(l)) ?? 0;
+
+  // Líneas que su punto no puede cubrir (hay que bajar la cantidad o cambiar de punto).
+  const faltantes = lineas.filter((l) => existencias !== null && l.cantidad > hayEn(l));
+  const puedeEnviar = lineas.length > 0 && existencias !== null && faltantes.length === 0 && !enviando;
+  // Puntos distintos a los que va el carrito: cada uno será un pedido aparte.
+  const puntosUsados = [...new Set(lineas.map(puntoDe))];
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -43,15 +47,16 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
     setEnviando(true);
     try {
       const pedido = await publico.crearPedido({
-        ubicacionId: puntoId,
+        ubicacionId: principal?.id ?? "",
         nombre,
         telefono,
         ...(email.trim() && { email: email.trim() }),
         ...(nota.trim() && { nota: nota.trim() }),
-        lineas: lineas.map((l) => ({ itemId: l.itemId, cantidad: l.cantidad })),
+        lineas: lineas.map((l) => ({ itemId: l.itemId, cantidad: l.cantidad, ubicacionId: puntoDe(l) })),
       });
       vaciar();
-      router.push(`/pedido/${pedido.id}`);
+      const otros = (pedido.pedidos ?? []).slice(1).map((x) => x.id);
+      router.push(`/pedido/${pedido.id}${otros.length ? `?otros=${otros.join(",")}` : ""}`);
     } catch (err) {
       setError(err instanceof ErrorApi ? err.message : "No pudimos enviar el pedido. Intentá de nuevo.");
       setEnviando(false);
@@ -82,7 +87,8 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
         </h1>
         <ul className="divide-y divide-abyss-900/5 rounded-2xl bg-white ring-1 ring-abyss-900/5">
           {lineas.map((l) => {
-            const falta = disponibilidad !== null && l.cantidad > (disponibilidad.get(l.itemId) ?? 0);
+            const falta = existencias !== null && l.cantidad > hayEn(l);
+            const opciones = l.retiroConsignacion && existencias ? puntosConStock(existencias, l.itemId, puntos) : [];
             return (
               <li key={l.itemId} className="flex items-center gap-4 p-4">
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-mist-100">
@@ -97,8 +103,24 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
                   <p className="text-sm text-abyss-900/60">{formatColones(l.precioDetalle)} c/u</p>
                   {falta && (
                     <p className="mt-1 text-xs font-semibold text-red-600">
-                      En {punto?.nombre ?? "este punto"} solo hay {disponibilidad?.get(l.itemId) ?? 0}.
+                      En {nombrePunto(puntoDe(l))} solo hay {hayEn(l)}.
                     </p>
+                  )}
+                  {opciones.length > 1 ? (
+                    <select
+                      value={puntoDe(l)}
+                      onChange={(e) => cambiarPunto(l.itemId, e.target.value)}
+                      aria-label={`Dónde retirar ${l.nombre}`}
+                      className="mt-1.5 rounded-lg border border-abyss-900/10 bg-white py-1 pl-2 pr-6 text-xs font-medium text-abyss-900 outline-none focus:border-turquoise-500"
+                    >
+                      {opciones.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          Retirar en {o.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    puntos.length > 1 && <p className="mt-1 text-xs text-abyss-900/50">Retiro en {nombrePunto(puntoDe(l))}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -138,14 +160,22 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
 
       <form onSubmit={enviar} className="space-y-5 rounded-2xl bg-white p-6 ring-1 ring-abyss-900/5" noValidate>
         <h2 className="text-lg font-bold text-abyss-900">Dónde retirás</h2>
-        <select value={puntoId} onChange={(e) => setPuntoId(e.target.value)} className={campo}>
-          {puntos.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre}
-            </option>
-          ))}
-        </select>
-        {punto?.direccion && <p className="-mt-3 text-xs text-abyss-900/55">{punto.direccion}</p>}
+        <ul className="-mt-2 space-y-1.5 text-sm">
+          {puntosUsados.map((id) => {
+            const p = puntos.find((x) => x.id === id);
+            return (
+              <li key={id} className="rounded-xl bg-mist-50 px-3.5 py-2.5">
+                <span className="font-semibold text-abyss-900">{p?.nombre ?? "Punto de retiro"}</span>
+                {p?.direccion && <span className="block text-xs text-abyss-900/55">{p.direccion}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {puntosUsados.length > 1 && (
+          <p className="-mt-2 text-xs text-abyss-900/60">
+            Vas a retirar en {puntosUsados.length} puntos: se crea un pedido por cada uno, con su propio número.
+          </p>
+        )}
 
         <h2 className="text-lg font-bold text-abyss-900">Tus datos</h2>
         <div className="space-y-3">
@@ -160,7 +190,7 @@ export function CarritoCheckout({ puntos }: { puntos: PuntoRetiro[] }) {
         </p>
 
         {error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
-        {disponibilidad === null && <p className="text-xs text-abyss-900/45">Revisando existencias en el punto…</p>}
+        {existencias === null && <p className="text-xs text-abyss-900/45">Revisando existencias…</p>}
 
         <button
           type="submit"

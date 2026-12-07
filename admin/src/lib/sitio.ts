@@ -31,6 +31,7 @@ export type SitioConfig = {
   mostrarAguaSalada: boolean;
   mostrarBeneficios: boolean;
   mostrarMayoreo: boolean;
+  heroMostrarTexto: boolean;
   actualizadoEn: string;
 };
 

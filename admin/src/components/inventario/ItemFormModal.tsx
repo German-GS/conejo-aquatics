@@ -40,6 +40,7 @@ export function ItemFormModal({
   const [costoUnitario, setCostoUnitario] = useState(item?.costoUnitario ?? "");
   const [precioAcuario, setPrecioAcuario] = useState(item?.precioAcuario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
+  const [retiroConsignacion, setRetiroConsignacion] = useState(item?.retiroConsignacion ?? false);
   // Promoción al por mayor (opcional): «lleve N, regalan M».
   const [conPromo, setConPromo] = useState(!!item?.promoLleve);
   const [promoLleve, setPromoLleve] = useState(item?.promoLleve ? String(item.promoLleve) : "3");
@@ -132,6 +133,7 @@ export function ItemFormModal({
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           precioAcuario: precioAcuario === "" ? undefined : Number(precioAcuario),
           categoriaId: categoriaId === "" ? undefined : categoriaId,
+          retiroConsignacion,
           ...(conPromo && { promoLleve: Number(promoLleve), promoRegalo: Number(promoRegalo) }),
         };
         const nuevo = await api.post<InventarioItem>("/inventario", body);
@@ -149,6 +151,7 @@ export function ItemFormModal({
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           precioAcuario: precioAcuario === "" ? null : Number(precioAcuario),
           categoriaId: categoriaId === "" ? null : categoriaId,
+          retiroConsignacion,
           promoLleve: conPromo ? Number(promoLleve) : null,
           promoRegalo: conPromo ? Number(promoRegalo) : null,
         };
@@ -341,6 +344,20 @@ export function ItemFormModal({
             placeholder="Lo que nos paga el acuario por unidad"
             className="w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20"
           />
+        </div>
+
+        <div className="rounded-xl border border-abyss-900/5 bg-mist-50/60 p-3.5">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium text-abyss-900/80">
+                Se puede retirar en acuarios de consignación
+              </span>
+              <span className="block text-xs text-abyss-900/45">
+                En la tienda en línea el cliente podrá elegir retirarlo en un acuario que lo tenga. Sin esto solo se retira en el local.
+              </span>
+            </span>
+            <Interruptor activo={retiroConsignacion} disabled={!!creado} onClick={() => setRetiroConsignacion((v) => !v)} />
+          </label>
         </div>
 
         <div className="rounded-xl border border-abyss-900/5 bg-mist-50/60 p-3.5">

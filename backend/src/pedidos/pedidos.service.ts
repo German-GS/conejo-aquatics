@@ -51,7 +51,7 @@ export class PedidosService implements OnApplicationBootstrap {
 
   puntosRetiro(): Promise<unknown[]> {
     return this.dataSource.query(
-      `SELECT id, nombre, tipo, direccion FROM ubicaciones WHERE activa ORDER BY es_principal DESC, nombre ASC`,
+      `SELECT id, nombre, tipo, direccion, es_principal AS "esPrincipal" FROM ubicaciones WHERE activa ORDER BY es_principal DESC, nombre ASC`,
     );
   }
 
@@ -73,63 +73,115 @@ export class PedidosService implements OnApplicationBootstrap {
     );
   }
 
-  async crearPedido(dto: CrearPedidoWebDto): Promise<{ id: string; numero: number; total: string }> {
-    const guardado = await this.dataSource.transaction(async (manager) => {
-      const ubicacion = await this.ubicaciones.resolver(dto.ubicacionId, manager);
+  // Existencias de todos los puntos para armar el catálogo de una sola vez: el local principal con todos
+  // sus productos, y los acuarios de consignación solo con lo que se puede retirar ahí.
+  existencias(): Promise<{ itemId: string; ubicacionId: string; disponible: number }[]> {
+    return this.dataSource.query(
+      `SELECT s.item_id AS "itemId", s.ubicacion_id AS "ubicacionId",
+              (s.cantidad - COALESCE(r.reservado, 0))::int AS disponible
+       FROM stock_ubicacion s
+       JOIN ubicaciones u ON u.id = s.ubicacion_id AND u.activa
+       JOIN inventario_items i ON i.id = s.item_id AND i.tipo = 'producto_general'
+       LEFT JOIN (
+         SELECT l.item_id, p.ubicacion_id, SUM(l.cantidad)::int AS reservado
+         FROM pedido_web_lineas l JOIN pedidos_web p ON p.id = l.pedido_id
+         WHERE p.estado IN ('pendiente', 'listo')
+         GROUP BY l.item_id, p.ubicacion_id
+       ) r ON r.item_id = s.item_id AND r.ubicacion_id = s.ubicacion_id
+       WHERE (s.cantidad - COALESCE(r.reservado, 0)) > 0
+         AND (u.es_principal OR i.retiro_consignacion)`,
+    );
+  }
 
-      // Si el mismo producto viene repetido, se suma antes de validar el stock.
-      const cantidades = new Map<string, number>();
+  // Un pedido por punto de retiro: lo del local en uno y, por ejemplo, la sal que se retira en Heredia en otro.
+  // Todo en una sola transacción: o se crean todos o ninguno. El primero (el del punto por defecto) es el que
+  // se devuelve como pedido principal; `pedidos` trae la lista completa.
+  async crearPedido(dto: CrearPedidoWebDto): Promise<{
+    id: string;
+    numero: number;
+    total: string;
+    pedidos: { id: string; numero: number; total: string; ubicacion: string }[];
+  }> {
+    const guardados = await this.dataSource.transaction(async (manager) => {
+      // Agrupa por punto de retiro (la línea sin punto va al del pedido). Si el mismo producto viene
+      // repetido en un punto, se suma antes de validar el stock.
+      const porPunto = new Map<string, Map<string, number>>();
+      porPunto.set(dto.ubicacionId, new Map());
       for (const linea of dto.lineas) {
+        const punto = linea.ubicacionId ?? dto.ubicacionId;
+        const cantidades = porPunto.get(punto) ?? new Map<string, number>();
         cantidades.set(linea.itemId, (cantidades.get(linea.itemId) ?? 0) + linea.cantidad);
+        porPunto.set(punto, cantidades);
       }
 
-      const lineas: PedidoWebLinea[] = [];
-      let total = 0;
-      for (const [itemId, cantidad] of cantidades) {
-        const item = await manager.getRepository(InventarioItem).findOneBy({ id: itemId });
-        if (!item) throw new NotFoundException('Uno de los productos ya no existe.');
-        if (item.tipo !== TipoItem.PRODUCTO_GENERAL) {
-          throw new BadRequestException(`«${item.nombre}» no se vende en línea por ahora: consultalo por WhatsApp.`);
-        }
-        const disponible = await this.disponibleEn(manager, itemId, ubicacion.id);
-        if (cantidad > disponible) {
-          throw new BadRequestException(
-            disponible > 0
-              ? `Solo quedan ${disponible} de «${item.nombre}» en ${ubicacion.nombre}.`
-              : `«${item.nombre}» ya no está disponible en ${ubicacion.nombre}.`,
+      const creados: PedidoWeb[] = [];
+      for (const [puntoId, cantidades] of porPunto) {
+        if (cantidades.size === 0) continue;
+        const ubicacion = await this.ubicaciones.resolver(puntoId, manager);
+
+        const lineas: PedidoWebLinea[] = [];
+        let total = 0;
+        for (const [itemId, cantidad] of cantidades) {
+          const item = await manager.getRepository(InventarioItem).findOneBy({ id: itemId });
+          if (!item) throw new NotFoundException('Uno de los productos ya no existe.');
+          if (item.tipo !== TipoItem.PRODUCTO_GENERAL) {
+            throw new BadRequestException(`«${item.nombre}» no se vende en línea por ahora: consultalo por WhatsApp.`);
+          }
+          if (!ubicacion.esPrincipal && !item.retiroConsignacion) {
+            throw new BadRequestException(`«${item.nombre}» solo se retira en el local, no en ${ubicacion.nombre}.`);
+          }
+          const disponible = await this.disponibleEn(manager, itemId, ubicacion.id);
+          if (cantidad > disponible) {
+            throw new BadRequestException(
+              disponible > 0
+                ? `Solo quedan ${disponible} de «${item.nombre}» en ${ubicacion.nombre}.`
+                : `«${item.nombre}» ya no está disponible en ${ubicacion.nombre}.`,
+            );
+          }
+          const precio = Number(item.precioDetalle);
+          const subtotal = redondear(precio * cantidad);
+          total += subtotal;
+          lineas.push(
+            manager.getRepository(PedidoWebLinea).create({
+              item,
+              cantidad,
+              precioUnitario: precio.toString(),
+              subtotal: subtotal.toString(),
+            }),
           );
         }
-        const precio = Number(item.precioDetalle);
-        const subtotal = redondear(precio * cantidad);
-        total += subtotal;
-        lineas.push(
-          manager.getRepository(PedidoWebLinea).create({
-            item,
-            cantidad,
-            precioUnitario: precio.toString(),
-            subtotal: subtotal.toString(),
+
+        const guardado = await manager.getRepository(PedidoWeb).save(
+          manager.getRepository(PedidoWeb).create({
+            ubicacion,
+            nombre: dto.nombre.trim(),
+            telefono: dto.telefono.trim(),
+            email: dto.email?.trim().toLowerCase() || null,
+            nota: dto.nota?.trim() || null,
+            estado: EstadoPedido.PENDIENTE,
+            etapa: 'recibido',
+            etapaEn: new Date(),
+            total: redondear(total).toString(),
+            lineas,
           }),
         );
+        await registrarEvento(manager, { tipo: 'web', pedidoId: guardado.id, desde: null, hasta: 'recibido' });
+        creados.push(guardado);
       }
-
-      const guardado = await manager.getRepository(PedidoWeb).save(
-        manager.getRepository(PedidoWeb).create({
-          ubicacion,
-          nombre: dto.nombre.trim(),
-          telefono: dto.telefono.trim(),
-          email: dto.email?.trim().toLowerCase() || null,
-          nota: dto.nota?.trim() || null,
-          estado: EstadoPedido.PENDIENTE,
-          etapa: 'recibido',
-          etapaEn: new Date(),
-          total: redondear(total).toString(),
-          lineas,
-        }),
-      );
-      await registrarEvento(manager, { tipo: 'web', pedidoId: guardado.id, desde: null, hasta: 'recibido' });
-      return guardado;
+      return creados;
     });
-    return { id: guardado.id, numero: guardado.numero, total: guardado.total };
+    const [primero] = guardados;
+    return {
+      id: primero.id,
+      numero: primero.numero,
+      total: primero.total,
+      pedidos: guardados.map((g) => ({
+        id: g.id,
+        numero: g.numero,
+        total: g.total,
+        ubicacion: g.ubicacion.nombre,
+      })),
+    };
   }
 
   // Lo que ve el cliente de su pedido (sin datos de contacto).

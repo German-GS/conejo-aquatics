@@ -17,6 +17,8 @@ export type ProductoPublico = {
   stock: number;
   imagenUrl: string | null;
   destacado: boolean;
+  // Además del local, se puede retirar en los acuarios de consignación que lo tengan.
+  retiroConsignacion?: boolean;
   categoria: { id: string; nombre: string; slug: string } | null;
 };
 
@@ -52,6 +54,7 @@ export type SitioConfig = {
   mostrarAguaSalada: boolean;
   mostrarBeneficios: boolean;
   mostrarMayoreo: boolean;
+  heroMostrarTexto: boolean;
 };
 
 async function obtener<T>(path: string): Promise<T> {
@@ -100,6 +103,7 @@ export const SITIO_CONFIG_DEFECTO: SitioConfig = {
   mostrarAguaSalada: true,
   mostrarBeneficios: true,
   mostrarMayoreo: true,
+  heroMostrarTexto: true,
 };
 
 // Punto donde el cliente recoge su pedido: el local o un acuario en consignación.
@@ -108,12 +112,22 @@ export type PuntoRetiro = {
   nombre: string;
   tipo: "propia" | "consignataria";
   direccion: string | null;
+  esPrincipal?: boolean;
 };
 
 // Cuánto se puede pedir de un producto en un punto (lo que hay menos lo ya apartado).
 export type Disponibilidad = { itemId: string; disponible: number };
 
-export type PedidoCreado = { id: string; numero: number; total: string };
+// Cuánto hay de un producto en un punto (ya sin lo apartado). El local trae todo; los acuarios solo lo retirable allí.
+export type Existencia = { itemId: string; ubicacionId: string; disponible: number };
+
+export type PedidoCreado = {
+  id: string;
+  numero: number;
+  total: string;
+  // Un pedido por punto de retiro (el primero es el principal).
+  pedidos?: { id: string; numero: number; total: string; ubicacion: string }[];
+};
 
 export type EtapaPedidoPublica =
   | "recibido"
@@ -141,7 +155,7 @@ export type DatosPedido = {
   telefono: string;
   email?: string;
   nota?: string;
-  lineas: { itemId: string; cantidad: number }[];
+  lineas: { itemId: string; cantidad: number; ubicacionId?: string }[];
 };
 
 // Mensaje claro cuando el API rechaza algo (por ejemplo, falta stock).
@@ -171,6 +185,7 @@ export const publico = {
   destacados: () => obtener<ProductoPublico[]>("/publico/destacados"),
   sitioConfig: () => obtener<SitioConfig>("/publico/sitio-config"),
   puntosRetiro: () => obtener<PuntoRetiro[]>("/publico/puntos-retiro"),
+  existencias: () => obtener<Existencia[]>("/publico/existencias"),
   disponibilidad: (ubicacionId: string) =>
     obtener<Disponibilidad[]>(`/publico/disponibilidad/${ubicacionId}`),
   crearPedido: (datos: DatosPedido) =>

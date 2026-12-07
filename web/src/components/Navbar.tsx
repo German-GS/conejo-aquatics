@@ -38,6 +38,7 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
 
   return (
     <header
+      onMouseLeave={() => setDropdownAbierto(null)}
       className={`sticky top-0 z-50 transition-all duration-300 ${
         scrolled
           ? "bg-white/95 backdrop-blur-md shadow-[0_1px_0_0_rgba(6,35,43,0.06)]"
@@ -51,47 +52,54 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
           <Image src={claro ? logoBlanco : logo} alt="Conejo Aquatics" priority className="h-12 w-auto" />
         </Link>
 
-        <div
-          className="hidden items-center gap-4 xl:gap-6 lg:flex"
-          onMouseLeave={() => setDropdownAbierto(null)}
-        >
+        <div className="hidden items-center gap-4 xl:gap-6 lg:flex">
           {secciones.map((seccion) => (
-            <div key={seccion.id} className="relative">
-              <a
-                href={`#seccion-${seccion.slug}`}
+            <div key={seccion.id}>
+              <Link
+                href={`/comprar?categoria=${seccion.id}`}
                 onMouseEnter={() => setDropdownAbierto(seccion.id)}
-                className={`flex items-center gap-1 whitespace-nowrap py-2 whitespace-nowrap text-sm font-medium transition-colors ${enlace}`}
+                className={`flex items-center gap-1 whitespace-nowrap py-2 text-sm font-medium transition-colors ${enlace}`}
               >
                 {seccion.nombre}
                 {seccion.hijos.length > 0 && <ChevronDown className="h-3.5 w-3.5" />}
-              </a>
+              </Link>
 
               {seccion.hijos.length > 0 && dropdownAbierto === seccion.id && (
-                <div className="absolute left-1/2 top-full flex -translate-x-1/2 gap-8 rounded-2xl border border-abyss-900/5 bg-white p-5 shadow-xl shadow-abyss-950/10">
-                  {seccion.hijos.map((sub) => (
-                    <div key={sub.id} className="min-w-[140px]">
-                      <a
-                        href={`#seccion-${sub.slug}`}
-                        className="block text-xs font-bold uppercase tracking-wide text-ocean-700"
-                      >
-                        {sub.nombre}
-                      </a>
-                      {sub.hijos.length > 0 && (
-                        <ul className="mt-2 space-y-1.5">
-                          {sub.hijos.map((nieto) => (
-                            <li key={nieto.id}>
-                              <a
-                                href={`#seccion-${nieto.slug}`}
-                                className="text-sm text-abyss-900/65 hover:text-ocean-700"
-                              >
-                                {nieto.nombre}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
+                // Panel a todo el ancho del encabezado: con muchas subcategorías se reparten en columnas
+                // en vez de salirse de la pantalla.
+                <div className="absolute inset-x-0 top-full border-t border-abyss-900/5 bg-white shadow-xl shadow-abyss-950/10">
+                  <div className="mx-auto grid max-h-[70vh] max-w-7xl grid-cols-2 gap-x-8 gap-y-5 overflow-y-auto px-8 py-6 lg:grid-cols-4 xl:grid-cols-5">
+                    {seccion.hijos.map((sub) => (
+                      <div key={sub.id}>
+                        <Link
+                          href={`/comprar?categoria=${sub.id}`}
+                          onClick={() => setDropdownAbierto(null)}
+                          className={`block text-sm hover:text-ocean-700 ${
+                            sub.hijos.length > 0
+                              ? "text-xs font-bold uppercase tracking-wide text-ocean-700"
+                              : "font-medium text-abyss-900/75"
+                          }`}
+                        >
+                          {sub.nombre}
+                        </Link>
+                        {sub.hijos.length > 0 && (
+                          <ul className="mt-2 space-y-1.5">
+                            {sub.hijos.map((nieto) => (
+                              <li key={nieto.id}>
+                                <Link
+                                  href={`/comprar?categoria=${nieto.id}`}
+                                  onClick={() => setDropdownAbierto(null)}
+                                  className="text-sm text-abyss-900/65 hover:text-ocean-700"
+                                >
+                                  {nieto.nombre}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -102,12 +110,12 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
           >
             Comprar en línea
           </Link>
-          <a
-            href="#mayoreo"
+          <Link
+            href="/#mayoreo"
             className={`whitespace-nowrap text-sm font-medium transition-colors ${enlace}`}
           >
             Mayoreo
-          </a>
+          </Link>
         </div>
 
         <div className="hidden items-center gap-1.5 lg:flex">
@@ -146,22 +154,22 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
           <div className="flex flex-col gap-1">
             {secciones.map((seccion) => (
               <div key={seccion.id}>
-                <a
-                  href={`#seccion-${seccion.slug}`}
+                <Link
+                  href={`/comprar?categoria=${seccion.id}`}
                   onClick={() => setOpen(false)}
                   className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-abyss-900 hover:bg-mist-100"
                 >
                   {seccion.nombre}
-                </a>
+                </Link>
                 {seccion.hijos.map((sub) => (
-                  <a
+                  <Link
                     key={sub.id}
-                    href={`#seccion-${sub.slug}`}
+                    href={`/comprar?categoria=${sub.id}`}
                     onClick={() => setOpen(false)}
                     className="block rounded-lg px-6 py-2 text-sm text-abyss-900/70 hover:bg-mist-100"
                   >
                     {sub.nombre}
-                  </a>
+                  </Link>
                 ))}
               </div>
             ))}
@@ -172,13 +180,13 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
             >
               Comprar en línea
             </Link>
-            <a
-              href="#mayoreo"
+            <Link
+              href="/#mayoreo"
               onClick={() => setOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-abyss-900/80 hover:bg-mist-100"
             >
               Mayoreo
-            </a>
+            </Link>
             <div className="mt-2 border-t border-abyss-900/5 pt-3">
               <CuentaMenu variant="block" />
             </div>

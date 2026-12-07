@@ -271,6 +271,7 @@ export function SitioConfigForm() {
         mostrarAguaSalada: form.mostrarAguaSalada,
         mostrarBeneficios: form.mostrarBeneficios,
         mostrarMayoreo: form.mostrarMayoreo,
+        heroMostrarTexto: form.heroMostrarTexto,
       });
       setForm(actualizado);
       setGuardado(true);
@@ -322,6 +323,23 @@ export function SitioConfigForm() {
             onCambio={(f) => actualizar("heroImagenes", f)}
             onError={setError}
           />
+
+          {form.heroImagenes.length > 0 && (
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-abyss-900/80">
+              <input
+                type="checkbox"
+                checked={form.heroMostrarTexto}
+                onChange={(e) => actualizar("heroMostrarTexto", e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-ocean-700"
+              />
+              <span>
+                Mostrar el título y los botones encima de las fotos
+                <span className="block text-xs text-abyss-900/45">
+                  Apágalo si tus fotos ya traen su propio texto o diseño: así se ven completas, sin recortes ni texto encima.
+                </span>
+              </span>
+            </label>
+          )}
 
           <Campo label="Insignia (arriba del título)">
             <input

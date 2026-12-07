@@ -16,3 +16,14 @@ export function idsConDescendientes(nodo: NodoCategoria): Set<string> {
   for (const hijo of nodo.hijos) for (const id of idsConDescendientes(hijo)) ids.add(id);
   return ids;
 }
+
+// Categorías hermanas de una (las que comparten su padre); si es de primer nivel, las de primer nivel.
+export function hermanasDe(arbol: NodoCategoria[], id: string): NodoCategoria[] {
+  if (arbol.some((n) => n.id === id)) return arbol;
+  for (const nodo of arbol) {
+    if (nodo.hijos.some((h) => h.id === id)) return nodo.hijos;
+    const r = hermanasDe(nodo.hijos, id);
+    if (r.length) return r;
+  }
+  return [];
+}

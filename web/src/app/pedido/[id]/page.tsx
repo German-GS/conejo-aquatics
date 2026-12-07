@@ -15,13 +15,24 @@ const ETAPA_TEXTO: Record<EtapaPedidoPublica, string> = {
   cancelado: "Cancelado.",
 };
 
-export default async function PedidoPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PedidoPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ otros?: string }>;
+}) {
   const { id } = await params;
+  const { otros } = await searchParams;
+  const idsOtros = (otros ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   const [pedido, config] = await Promise.all([
     publico.pedido(id).catch(() => null),
     publico.sitioConfig().catch(() => SITIO_CONFIG_DEFECTO),
   ]);
   if (!pedido) notFound();
+  const hermanos = (await Promise.all(idsOtros.map((o) => publico.pedido(o).catch(() => null)))).filter(
+    (x) => x !== null,
+  );
 
   return (
     <>
@@ -55,6 +66,22 @@ export default async function PedidoPage({ params }: { params: Promise<{ id: str
               <span>{formatColones(Number(pedido.total))}</span>
             </div>
           </div>
+
+          {hermanos.length > 0 && (
+            <div className="rounded-2xl bg-white p-6 ring-1 ring-abyss-900/5">
+              <p className="text-sm font-semibold text-abyss-900">Tu compra se dividió por punto de retiro</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {hermanos.map((h) => (
+                  <li key={h.id}>
+                    <Link href={`/pedido/${h.id}`} className="font-semibold text-ocean-700 underline-offset-4 hover:underline">
+                      Pedido N.° {h.numero}
+                    </Link>{" "}
+                    <span className="text-abyss-900/60">— retiro en {h.ubicacion.nombre}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <p className="text-center text-sm text-abyss-900/60">
             ¿Tenés dudas? Escribinos al {config.telefono}.{" "}

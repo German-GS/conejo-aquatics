@@ -8,6 +8,9 @@ export type LineaCarrito = {
   precioDetalle: number;
   imagenUrl: string | null;
   cantidad: number;
+  // Dónde se retira (sin dato = el local). Solo los productos «retirables en consignación» pueden cambiarlo.
+  ubicacionId?: string;
+  retiroConsignacion?: boolean;
 };
 
 type Producto = Omit<LineaCarrito, "cantidad">;
@@ -21,6 +24,7 @@ type CarritoValor = {
   agregar: (producto: Producto, cantidad?: number) => void;
   cambiarCantidad: (itemId: string, cantidad: number) => void;
   quitar: (itemId: string) => void;
+  cambiarPunto: (itemId: string, ubicacionId: string) => void;
   vaciar: () => void;
 };
 
@@ -56,8 +60,11 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     setLineas((prev) => {
       const existe = prev.find((l) => l.itemId === producto.itemId);
       if (existe) {
+        // Si lo vuelve a agregar desde otro punto, la línea pasa a ese punto.
         return prev.map((l) =>
-          l.itemId === producto.itemId ? { ...l, cantidad: l.cantidad + cantidad } : l,
+          l.itemId === producto.itemId
+            ? { ...l, cantidad: l.cantidad + cantidad, ubicacionId: producto.ubicacionId ?? l.ubicacionId }
+            : l,
         );
       }
       return [...prev, { ...producto, cantidad }];
@@ -76,6 +83,10 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     setLineas((prev) => prev.filter((l) => l.itemId !== itemId));
   }, []);
 
+  const cambiarPunto = useCallback((itemId: string, ubicacionId: string) => {
+    setLineas((prev) => prev.map((l) => (l.itemId === itemId ? { ...l, ubicacionId } : l)));
+  }, []);
+
   const vaciar = useCallback(() => setLineas([]), []);
 
   const valor = useMemo<CarritoValor>(
@@ -87,9 +98,10 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
       agregar,
       cambiarCantidad,
       quitar,
+      cambiarPunto,
       vaciar,
     }),
-    [listo, lineas, agregar, cambiarCantidad, quitar, vaciar],
+    [listo, lineas, agregar, cambiarCantidad, quitar, cambiarPunto, vaciar],
   );
 
   return <CarritoContext.Provider value={valor}>{children}</CarritoContext.Provider>;

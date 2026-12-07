@@ -17,10 +17,13 @@ export default async function Home() {
     .then((c) => ({ ...SITIO_CONFIG_DEFECTO, ...c }))
     .catch(() => SITIO_CONFIG_DEFECTO);
 
+  // Con fotos de diseño propio (sin texto encima) el menú va sólido debajo, no sobre la foto.
+  const soloImagen = config.heroImagenes.length > 0 && !config.heroMostrarTexto;
+
   return (
     <>
       {config.mostrarAvisos && <AnnouncementBar avisos={config.avisos} />}
-      <Navbar sobreHero />
+      <Navbar sobreHero={!soloImagen} />
       <main className="flex-1">
         <Hero config={config} />
         {config.mostrarCategorias && <Categories />}

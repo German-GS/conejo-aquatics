@@ -2,7 +2,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ComprarTienda } from "@/components/tienda/ComprarTienda";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
-import { buscarNodo, idsConDescendientes } from "@/lib/categorias";
+import { buscarNodo, hermanasDe, idsConDescendientes } from "@/lib/categorias";
 
 export default async function ComprarPage({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
   const { categoria } = await searchParams;
@@ -10,7 +10,7 @@ export default async function ComprarPage({ searchParams }: { searchParams: Prom
     publico.productos().catch(() => []),
     publico.puntosRetiro().catch(() => []),
     publico.sitioConfig().catch(() => SITIO_CONFIG_DEFECTO),
-    categoria ? publico.categorias().catch(() => []) : Promise.resolve([]),
+    publico.categorias().catch(() => []),
   ]);
 
   // Con ?categoria=<id> se muestran los productos de esa categoría y de las que cuelgan de ella.
@@ -18,12 +18,18 @@ export default async function ComprarPage({ searchParams }: { searchParams: Prom
   const ids = nodo ? idsConDescendientes(nodo) : null;
   const productos = ids ? todos.filter((p) => p.categoria && ids.has(p.categoria.id)) : todos;
 
+  // Atajos de categoría: las hijas de la elegida (o sus hermanas si no tiene) y, sin filtro, las de primer nivel.
+  const atajos = nodo ? (nodo.hijos.length > 0 ? nodo.hijos : hermanasDe(arbol, nodo.id)) : arbol;
+
   return (
     <>
       <Navbar />
       <main className="flex-1 bg-mist-50/60 py-12">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
-          <ComprarTienda productos={productos} puntos={puntos} filtroNombre={nodo?.nombre} />
+          <ComprarTienda productos={productos} puntos={puntos} filtroNombre={nodo?.nombre}
+            categoriaActiva={nodo?.id}
+            atajos={atajos.map((a) => ({ id: a.id, nombre: a.nombre }))}
+          />
         </div>
       </main>
       <Footer config={config} />

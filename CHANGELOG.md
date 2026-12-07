@@ -7,6 +7,13 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.18.0 — 7 dic 2026 — Tienda con catálogo primero y retiro en consignación por producto
+- **Tienda en línea:** `/comprar` y las categorías abren directo en los productos (ya no hay que elegir tienda primero). El menú superior y las tarjetas de categoría llevan al catálogo filtrado, con atajos de subcategoría; una categoría sin productos lo dice y ofrece ver todo.
+- **Retiro en consignación por producto:** nuevo interruptor en Inventario («Se puede retirar en acuarios de consignación», apagado por defecto; por ahora solo la sal). Esos productos permiten elegir dónde retirar (local, Heredia, Cartago…) según las existencias de cada punto; el resto solo se retira en el local. Si el carrito mezcla puntos se crea un pedido por punto, cada uno con su número. Backend: `GET /publico/existencias`, `ubicacionId` opcional por línea en `POST /publico/pedidos` (respuesta con `pedidos`), validación de que solo los productos marcados vayan a un acuario.
+- **Banner:** casilla «Mostrar el título y los botones encima de las fotos» (para banners con su propio diseño: se ven completos, con el menú debajo).
+- **Menú superior:** los submenús largos (ej. Mercancías generales) se reparten en columnas y ya no se salen de la pantalla.
+- **Sitio público 1.19.0.** Orden al publicar: primero el paquete del Panel, después el sitio público. Después de aplicar, marcar la sal en Inventario.
+
 ## 1.17.2 — 7 dic 2026 — Banner con carrusel de fotos
 - **Configuración → Página:** el banner ahora admite hasta 8 fotos (se pueden subir varias a la vez, quitar una por una y ven el orden). Con 2 o más, la portada las rota sola cada 6 segundos con fundido y puntos para navegar; con una queda fija; sin fotos propias se ve la de arrecife de siempre.
 - Backend: `POST /configuracion/sitio/hero` y `DELETE /configuracion/sitio/hero/:archivo`; se quita el campo `heroImagenUrl` (estaba vacío) y se agrega `heroImagenes`.

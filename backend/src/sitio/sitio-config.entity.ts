@@ -127,6 +127,10 @@ export class SitioConfig {
   @Column({ type: 'boolean', default: true })
   mostrarMayoreo: boolean;
 
+  // Texto y botones encima de las fotos del banner. Apagado = la foto se ve completa (para banners con su propio diseño).
+  @Column({ type: 'boolean', default: true })
+  heroMostrarTexto: boolean;
+
   @UpdateDateColumn({ name: 'actualizado_en' })
   actualizadoEn: Date;
 }

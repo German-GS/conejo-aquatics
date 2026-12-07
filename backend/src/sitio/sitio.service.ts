@@ -53,6 +53,7 @@ export class SitioService {
     if (dto.mostrarAguaSalada !== undefined) config.mostrarAguaSalada = dto.mostrarAguaSalada;
     if (dto.mostrarBeneficios !== undefined) config.mostrarBeneficios = dto.mostrarBeneficios;
     if (dto.mostrarMayoreo !== undefined) config.mostrarMayoreo = dto.mostrarMayoreo;
+    if (dto.heroMostrarTexto !== undefined) config.heroMostrarTexto = dto.heroMostrarTexto;
 
     return this.repo.save(config);
   }

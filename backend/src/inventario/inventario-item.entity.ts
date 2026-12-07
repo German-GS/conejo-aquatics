@@ -85,6 +85,11 @@ export class InventarioItem {
   @Column({ type: 'boolean', default: false })
   destacado: boolean;
 
+  // Si en la tienda en línea se puede retirar también en los acuarios de consignación (ej. la sal).
+  // Falso = solo se retira en el local principal, que es lo normal.
+  @Column({ type: 'boolean', name: 'retiro_consignacion', default: false })
+  retiroConsignacion: boolean;
+
   // Bonificación en ventas AL POR MAYOR: por cada `promoLleve` unidades que lleva el
   // cliente se le regalan `promoRegalo` (ej. lleve 3, 1 gratis). Ambas vacías = el
   // producto no tiene promoción. Es opcional por producto.
