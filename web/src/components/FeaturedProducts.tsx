@@ -37,10 +37,18 @@ export function FeaturedProducts({ titulo }: { titulo: string }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
-          {(productos ?? Array.from<undefined>({ length: 6 })).map((producto, i) => (
-            <TarjetaProducto key={producto?.id ?? i} producto={producto} indice={i} />
-          ))}
+        {/* Centrados y con el mismo espacio sin importar cuántos haya: cada tarjeta mide lo mismo y la fila se centra. */}
+        <div className="flex flex-wrap justify-center gap-5">
+          {(productos ? [...productos].sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0)) : Array.from<undefined>({ length: 6 })).map(
+            (producto, i) => (
+              <div
+                key={producto?.id ?? i}
+                className="w-[calc((100%-1.25rem)/2)] sm:w-[calc((100%-2.5rem)/3)] lg:w-[calc((100%-6.25rem)/6)]"
+              >
+                <TarjetaProducto producto={producto} indice={i} />
+              </div>
+            ),
+          )}
         </div>
       </div>
     </section>

@@ -20,6 +20,8 @@ export type ProductoPublico = {
   // Además del local, se puede retirar en los acuarios de consignación que lo tengan.
   retiroConsignacion?: boolean;
   categoria: { id: string; nombre: string; slug: string } | null;
+  // Otras secciones donde también aparece (además de la principal).
+  categoriasExtra?: { id: string }[];
 };
 
 export type SitioConfig = {

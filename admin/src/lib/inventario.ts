@@ -31,6 +31,8 @@ export type InventarioItem = {
   precioAcuario: string | null;
   stock: number;
   categoria: { id: string; nombre: string; slug: string } | null;
+  // Otras secciones donde también aparece (además de la principal).
+  categoriasExtra?: { id: string; nombre: string; slug: string }[];
   destacado: boolean;
   // Se puede retirar también en los acuarios de consignación (tienda en línea).
   retiroConsignacion: boolean;

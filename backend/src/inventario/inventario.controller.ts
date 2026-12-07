@@ -31,6 +31,7 @@ import { TrasladoStockDto } from './dto/traslado-stock.dto.js';
 import { StorageService } from '../common/storage/storage.service.js';
 import { CrearItemDto } from './dto/crear-item.dto.js';
 import { ActualizarItemDto } from './dto/actualizar-item.dto.js';
+import { ClasificarItemsDto } from './dto/clasificar-items.dto.js';
 import { IngresarLoteDto } from './dto/ingresar-lote.dto.js';
 import { IngresarStockDto } from './dto/ingresar-stock.dto.js';
 import { AjustarStockDto } from './dto/ajustar-stock.dto.js';
@@ -54,6 +55,13 @@ export class InventarioController {
     private readonly storage: StorageService,
     private readonly ubicaciones: UbicacionesService,
   ) {}
+
+  // Reclasificar el catálogo en bloque (antes de las rutas con :id a propósito).
+  @Patch('clasificar')
+  @RequirePermissions(Permiso.INVENTARIO_EDITAR)
+  clasificar(@Body() dto: ClasificarItemsDto) {
+    return this.inventarioService.clasificar(dto);
+  }
 
   // --- Ubicaciones (local principal y acuarios en consignación) ---
   // Antes de @Get(':id') a propósito. Sin permiso especial: el selector de

@@ -5,7 +5,7 @@ import Image, { type StaticImageData } from "next/image";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { publico, urlImagen, type NodoCategoria, type ProductoPublico, type SitioConfig } from "@/lib/api";
-import { idsConDescendientes } from "@/lib/categorias";
+import { idsConDescendientes, perteneceA } from "@/lib/categorias";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 import aguaDulce from "../../public/img/agua-dulce.jpg";
 import arrecife from "../../public/img/hero-arrecife.jpg";
@@ -89,7 +89,7 @@ function Seccion({
   const productos = useMemo(() => {
     if (!categoria) return [];
     const ids = idsConDescendientes(categoria);
-    return todos.filter((p) => p.categoria && ids.has(p.categoria.id) && p.stock > 0).slice(0, 4);
+    return todos.filter((p) => perteneceA(p, ids) && p.stock > 0).slice(0, 4);
   }, [categoria, todos]);
 
   return (

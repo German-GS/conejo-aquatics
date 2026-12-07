@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Leaf, Plus } from "lucide-react";
 import { formatColones } from "@/lib/format";
@@ -7,6 +9,8 @@ import { urlImagen, type ProductoPublico } from "@/lib/api";
 
 // Tarjeta de producto de la portada. Sin producto muestra el esqueleto de carga.
 export function TarjetaProducto({ producto, indice }: { producto?: ProductoPublico; indice: number }) {
+  // Si la foto ya no existe en el servidor, se muestra el icono en lugar de la imagen rota.
+  const [fotoRota, setFotoRota] = useState(false);
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -30,11 +34,12 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
                 Agotado
               </span>
             )}
-            {urlImagen(producto.imagenUrl) ? (
+            {urlImagen(producto.imagenUrl) && !fotoRota ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={urlImagen(producto.imagenUrl)!}
                 alt={producto.nombre}
+                onError={() => setFotoRota(true)}
                 className="h-full w-full object-cover transition-transform group-hover:scale-110"
               />
             ) : (
@@ -50,12 +55,13 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
             <h3 className="mt-1 text-sm font-semibold leading-snug text-abyss-900">{producto.nombre}</h3>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-sm font-bold text-ocean-700">{formatColones(Number(producto.precioDetalle))}</span>
-              <button
-                aria-label={`Agregar ${producto.nombre} al carrito`}
+              <Link
+                href={`/comprar?q=${encodeURIComponent(producto.nombre)}`}
+                aria-label={`Ver ${producto.nombre} en la tienda`}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-abyss-900 text-white transition-colors hover:bg-turquoise-500 hover:text-abyss-900"
               >
                 <Plus className="h-4 w-4" />
-              </button>
+              </Link>
             </div>
           </>
         ) : (

@@ -3,6 +3,8 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -80,6 +82,16 @@ export class InventarioItem {
   @ManyToOne(() => Categoria, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'categoria_id' })
   categoria: Relation<Categoria> | null;
+
+  // Otras secciones donde TAMBIÉN aparece el producto (además de su categoría principal): un mismo producto
+  // puede estar, por ejemplo, en «Filtros» y en «Agua Salada». No se carga solo; hay que pedirlo con relations.
+  @ManyToMany(() => Categoria)
+  @JoinTable({
+    name: 'inventario_item_categorias',
+    joinColumn: { name: 'item_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'categoria_id', referencedColumnName: 'id' },
+  })
+  categoriasExtra?: Relation<Categoria[]>;
 
   // Si aparece en la sección "Destacados" de la página pública.
   @Column({ type: 'boolean', default: false })

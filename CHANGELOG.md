@@ -7,6 +7,12 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.19.0 — 7 dic 2026 — Reclasificar el catálogo y productos en varias secciones
+- **Un producto puede estar en varias secciones:** además de su sección principal tiene «También aparece en» (otras secciones). Cuenta en el catálogo del panel, en la tienda en línea (`/comprar?categoria=`) y en las secciones Agua Dulce / Agua Salada de la portada.
+- **Catálogo → Reclasificar:** pantalla para reclasificar en bloque: buscar o filtrar (incluye «solo sin clasificar»), marcar productos y cambiar la sección principal, agregar o quitar otras secciones a todos a la vez. También se edita por producto en su formulario. Backend: tabla `inventario_item_categorias` (se crea sola), campo `categoriasExtraIds` y `PATCH /inventario/clasificar`.
+- **Sitio público 1.20.0:** destacados centrados (cualquier cantidad, mismo espacio) y los agotados al final; si una foto ya no existe se muestra el icono en lugar de la imagen rota; el «+» de las tarjetas de la portada lleva al producto en la tienda.
+- Orden al publicar: primero el paquete del Panel, después el sitio público.
+
 ## Sitio público 1.19.1 — 7 dic 2026 — Lupa, botón de catálogo y enlaces que no funcionaban
 - La lupa del menú ahora abre un buscador (también en el menú del celular) que lleva a `/comprar?q=…`; la búsqueda ignora mayúsculas y tildes.
 - «Ver catálogo» de la portada lleva a la tienda (antes apuntaba a una sección que no siempre existe).

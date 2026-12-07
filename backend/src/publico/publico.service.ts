@@ -20,6 +20,7 @@ const CAMPOS_PUBLICOS = {
   destacado: true,
   retiroConsignacion: true,
   categoria: { id: true, nombre: true, slug: true },
+  categoriasExtra: { id: true },
 } as const;
 
 @Injectable()
@@ -43,7 +44,7 @@ export class PublicoService {
   productos(categoriaId?: string) {
     return this.itemRepo.find({
       where: categoriaId ? { categoria: { id: categoriaId } } : {},
-      relations: { categoria: true },
+      relations: { categoria: true, categoriasExtra: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });
@@ -52,7 +53,7 @@ export class PublicoService {
   destacados() {
     return this.itemRepo.find({
       where: { destacado: true },
-      relations: { categoria: true },
+      relations: { categoria: true, categoriasExtra: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });

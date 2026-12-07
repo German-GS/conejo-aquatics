@@ -27,3 +27,8 @@ export function hermanasDe(arbol: NodoCategoria[], id: string): NodoCategoria[] 
   }
   return [];
 }
+
+// ¿El producto pertenece a alguna de estas categorías? Cuenta su sección principal y las otras donde aparece.
+export function perteneceA(p: { categoria: { id: string } | null; categoriasExtra?: { id: string }[] }, ids: Set<string>): boolean {
+  return (p.categoria !== null && ids.has(p.categoria.id)) || (p.categoriasExtra ?? []).some((c) => ids.has(c.id));
+}

@@ -2,7 +2,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ComprarTienda } from "@/components/tienda/ComprarTienda";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
-import { buscarNodo, hermanasDe, idsConDescendientes } from "@/lib/categorias";
+import { buscarNodo, hermanasDe, idsConDescendientes, perteneceA } from "@/lib/categorias";
 
 export default async function ComprarPage({ searchParams }: { searchParams: Promise<{ categoria?: string; q?: string }> }) {
   const { categoria, q } = await searchParams;
@@ -16,7 +16,7 @@ export default async function ComprarPage({ searchParams }: { searchParams: Prom
   // Con ?categoria=<id> se muestran los productos de esa categoría y de las que cuelgan de ella.
   const nodo = categoria ? buscarNodo(arbol, categoria) : undefined;
   const ids = nodo ? idsConDescendientes(nodo) : null;
-  const productos = ids ? todos.filter((p) => p.categoria && ids.has(p.categoria.id)) : todos;
+  const productos = ids ? todos.filter((p) => perteneceA(p, ids)) : todos;
 
   // Atajos de categoría: las hijas de la elegida (o sus hermanas si no tiene) y, sin filtro, las de primer nivel.
   const atajos = nodo ? (nodo.hijos.length > 0 ? nodo.hijos : hermanasDe(arbol, nodo.id)) : arbol;

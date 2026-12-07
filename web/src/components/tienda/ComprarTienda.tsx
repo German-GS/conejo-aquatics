@@ -8,6 +8,16 @@ import { useCarrito } from "@/lib/carrito";
 import { publico, urlImagen, type ProductoPublico, type PuntoRetiro } from "@/lib/api";
 import { armarMapa, puntoPrincipal, puntosConStock, type MapaExistencias } from "@/lib/existencias";
 
+function FotoProducto({ src, alt, vivo }: { src: string | null; alt: string; vivo: boolean }) {
+  const [rota, setRota] = useState(false);
+  return src && !rota ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} onError={() => setRota(true)} className="h-full w-full object-cover" />
+  ) : (
+    <span>{vivo ? "🐠" : "📦"}</span>
+  );
+}
+
 export function ComprarTienda({
   productos,
   puntos,
@@ -137,11 +147,7 @@ export function ComprarTienda({
           return (
             <div key={p.id} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-abyss-900/5">
               <div className="flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-mist-100 to-turquoise-100/40 text-5xl">
-                {urlImagen(p.imagenUrl) ? (
-                  <img src={urlImagen(p.imagenUrl)!} alt={p.nombre} className="h-full w-full object-cover" />
-                ) : (
-                  <span>{esVivo ? "🐠" : "📦"}</span>
-                )}
+                <FotoProducto src={urlImagen(p.imagenUrl)} alt={p.nombre} vivo={esVivo} />
               </div>
               <div className="flex flex-1 flex-col p-4">
                 <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-abyss-900">{p.nombre}</p>

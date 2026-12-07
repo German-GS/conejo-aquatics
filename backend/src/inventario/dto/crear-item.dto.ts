@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsPositive, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsPositive, IsString, IsUUID, Max, Min, MinLength } from 'class-validator';
 import { TipoItem } from '../../common/enums/tipo-item.enum.js';
 import { UnidadMedida } from '../../common/enums/unidad-medida.enum.js';
 
@@ -47,6 +47,13 @@ export class CrearItemDto {
   @IsOptional()
   @IsUUID()
   categoriaId?: string;
+
+  // Otras secciones donde también aparece (además de la principal).
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @IsUUID('all', { each: true })
+  categoriasExtraIds?: string[];
 
   @IsOptional()
   @IsBoolean()

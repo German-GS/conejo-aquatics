@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Boxes, Plus } from "lucide-react";
+import { Boxes, Plus, Shuffle } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { InventarioItem } from "@/lib/inventario";
@@ -85,8 +86,11 @@ export default function CatalogoPage() {
   const itemsDeLaSeccion = useMemo(() => {
     if (!items) return null;
     if (!idsRamaSeleccionada) return items;
+    // Cuenta la sección principal y también las otras donde el producto aparece.
     return items.filter(
-      (item) => item.categoria && idsRamaSeleccionada.has(item.categoria.id),
+      (item) =>
+        (item.categoria && idsRamaSeleccionada.has(item.categoria.id)) ||
+        item.categoriasExtra?.some((c) => idsRamaSeleccionada.has(c.id)),
     );
   }, [items, idsRamaSeleccionada]);
 
@@ -109,6 +113,16 @@ export default function CatalogoPage() {
             secciones del sitio.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+        {puedeEditar && (
+          <Link
+            to="/catalogo/reclasificar"
+            className="flex items-center gap-2 rounded-xl border border-abyss-900/10 px-4 py-2.5 text-sm font-semibold text-abyss-900/70 hover:bg-mist-100"
+          >
+            <Shuffle className="h-4 w-4" />
+            Reclasificar
+          </Link>
+        )}
         {puedeCrear && (
           <button
             onClick={() => setModalAbierto(true)}
@@ -118,6 +132,7 @@ export default function CatalogoPage() {
             Agregar
           </button>
         )}
+        </div>
       </div>
 
       {error && (

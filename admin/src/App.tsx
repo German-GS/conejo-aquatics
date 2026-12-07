@@ -10,6 +10,7 @@ import InventarioPage from "@/routes/InventarioPage";
 import ConsignacionPage from "@/routes/ConsignacionPage";
 import SeguimientoPage from "@/routes/SeguimientoPage";
 import CatalogoPage from "@/routes/CatalogoPage";
+import ReclasificarPage from "@/routes/ReclasificarPage";
 import ClientesPage from "@/routes/ClientesPage";
 import ConfiguracionPage from "@/routes/ConfiguracionPage";
 import ContabilidadPage from "@/routes/ContabilidadPage";
@@ -67,6 +68,14 @@ export default function App() {
               }
             />
             <Route path="/catalogo" element={<CatalogoPage />} />
+            <Route
+              path="/catalogo/reclasificar"
+              element={
+                <RequirePermiso permiso="inventario.editar">
+                  <ReclasificarPage />
+                </RequirePermiso>
+              }
+            />
             <Route
               path="/clientes"
               element={

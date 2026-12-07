@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { Between, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { InventarioItem } from './inventario-item.entity.js';
 import { Lote } from './lote.entity.js';
 import { MovimientoInventario } from './movimiento-inventario.entity.js';
@@ -23,6 +23,7 @@ import { ActividadService, diferencias } from '../actividad/actividad.service.js
 import { colonesExacto as colones } from '../common/util/formato.js';
 import type { CrearItemDto } from './dto/crear-item.dto.js';
 import type { ActualizarItemDto } from './dto/actualizar-item.dto.js';
+import type { ClasificarItemsDto } from './dto/clasificar-items.dto.js';
 import type { IngresarLoteDto } from './dto/ingresar-lote.dto.js';
 import type { IngresarStockDto } from './dto/ingresar-stock.dto.js';
 import { MotivoAjuste, type AjustarStockDto } from './dto/ajustar-stock.dto.js';
@@ -84,7 +85,7 @@ export class InventarioService {
 
   listar(): Promise<InventarioItem[]> {
     return this.itemRepo.find({
-      relations: { categoria: true },
+      relations: { categoria: true, categoriasExtra: true },
       order: { creadoEn: 'DESC' },
     });
   }
@@ -95,7 +96,7 @@ export class InventarioService {
   // requiere inventario.ver aparte.
   listarCatalogo(): Promise<InventarioItem[]> {
     return this.itemRepo.find({
-      relations: { categoria: true },
+      relations: { categoria: true, categoriasExtra: true },
       select: {
         id: true,
         nombre: true,
@@ -111,6 +112,7 @@ export class InventarioService {
         promoLleve: true,
         promoRegalo: true,
         categoria: { id: true, nombre: true, slug: true },
+        categoriasExtra: { id: true, nombre: true, slug: true },
       },
       order: { nombre: 'ASC' },
     });
@@ -140,7 +142,7 @@ export class InventarioService {
     // trae la categoría.
     const item = await this.itemRepo.findOne({
       where: { id },
-      relations: { categoria: true },
+      relations: { categoria: true, categoriasExtra: true },
     });
     if (!item) throw new NotFoundException('Ítem de inventario no encontrado.');
     return item;
@@ -155,6 +157,8 @@ export class InventarioService {
       ? await this.buscarCategoria(dto.categoriaId)
       : null;
 
+    const categoriasExtra = await this.buscarCategorias(dto.categoriasExtraIds, dto.categoriaId);
+
     const item = this.itemRepo.create({
       nombre: dto.nombre,
       codigo: dto.codigo ?? null,
@@ -167,6 +171,7 @@ export class InventarioService {
       precioAcuario: dto.precioAcuario != null ? dto.precioAcuario.toString() : null,
       stock: 0,
       categoria,
+      categoriasExtra,
       destacado: dto.destacado ?? false,
       retiroConsignacion: dto.retiroConsignacion ?? false,
       ...promocionDe(dto.promoLleve, dto.promoRegalo),
@@ -248,6 +253,10 @@ export class InventarioService {
         : null;
     }
 
+    if (dto.categoriasExtraIds !== undefined) {
+      item.categoriasExtra = await this.buscarCategorias(dto.categoriasExtraIds, item.categoria?.id);
+    }
+
     const guardado = await this.itemRepo.save(item);
     const cambios = diferencias(antes, this.instantanea(guardado), {
       nombre: 'Nombre',
@@ -311,6 +320,40 @@ export class InventarioService {
       descripcion: `${tenia ? 'Cambió' : 'Agregó'} la foto de «${guardado.nombre}».`,
     });
     return guardado;
+  }
+
+  // Secciones extra: sin repetidas y sin la principal (ya está en ella).
+  private async buscarCategorias(ids: string[] | undefined, principalId?: string | null): Promise<Categoria[]> {
+    const unicos = [...new Set(ids ?? [])].filter((id) => id !== principalId);
+    if (unicos.length === 0) return [];
+    const categorias = await this.categoriaRepo.findBy({ id: In(unicos) });
+    if (categorias.length !== unicos.length) throw new NotFoundException('Alguna categoría no existe.');
+    return categorias;
+  }
+
+  // Reclasificación en bloque: cambia la principal, agrega y/o quita secciones extra a varios productos.
+  async clasificar(dto: ClasificarItemsDto): Promise<{ actualizados: number }> {
+    const principal =
+      dto.categoriaId === undefined ? undefined : dto.categoriaId === null ? null : await this.buscarCategoria(dto.categoriaId);
+    const agregar = await this.buscarCategorias(dto.agregar);
+    const quitar = new Set(dto.quitar ?? []);
+    const items = await this.itemRepo.find({
+      where: { id: In(dto.itemIds) },
+      relations: { categoria: true, categoriasExtra: true },
+    });
+    if (items.length === 0) throw new NotFoundException('No se encontró ninguno de los productos.');
+
+    for (const item of items) {
+      if (principal !== undefined) item.categoria = principal;
+      const extras = new Map((item.categoriasExtra ?? []).map((c) => [c.id, c]));
+      for (const c of agregar) extras.set(c.id, c);
+      for (const id of quitar) extras.delete(id);
+      // La principal no se repite entre las extra.
+      if (item.categoria) extras.delete(item.categoria.id);
+      item.categoriasExtra = [...extras.values()];
+    }
+    await this.itemRepo.save(items);
+    return { actualizados: items.length };
   }
 
   private async buscarCategoria(categoriaId: string): Promise<Categoria> {

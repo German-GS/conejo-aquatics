@@ -41,6 +41,7 @@ export function ItemFormModal({
   const [precioAcuario, setPrecioAcuario] = useState(item?.precioAcuario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
   const [retiroConsignacion, setRetiroConsignacion] = useState(item?.retiroConsignacion ?? false);
+  const [extrasIds, setExtrasIds] = useState<string[]>(item?.categoriasExtra?.map((c) => c.id) ?? []);
   // Promoción al por mayor (opcional): «lleve N, regalan M».
   const [conPromo, setConPromo] = useState(!!item?.promoLleve);
   const [promoLleve, setPromoLleve] = useState(item?.promoLleve ? String(item.promoLleve) : "3");
@@ -134,6 +135,7 @@ export function ItemFormModal({
           precioAcuario: precioAcuario === "" ? undefined : Number(precioAcuario),
           categoriaId: categoriaId === "" ? undefined : categoriaId,
           retiroConsignacion,
+          categoriasExtraIds: extrasIds.filter((id) => id !== categoriaId),
           ...(conPromo && { promoLleve: Number(promoLleve), promoRegalo: Number(promoRegalo) }),
         };
         const nuevo = await api.post<InventarioItem>("/inventario", body);
@@ -152,6 +154,7 @@ export function ItemFormModal({
           precioAcuario: precioAcuario === "" ? null : Number(precioAcuario),
           categoriaId: categoriaId === "" ? null : categoriaId,
           retiroConsignacion,
+          categoriasExtraIds: extrasIds.filter((id) => id !== categoriaId),
           promoLleve: conPromo ? Number(promoLleve) : null,
           promoRegalo: conPromo ? Number(promoRegalo) : null,
         };
@@ -420,6 +423,46 @@ export function ItemFormModal({
             Define dónde aparece en el navbar de la tienda en línea —
             se administran en Configuración → Página.
           </p>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
+            También aparece en <span className="font-normal text-abyss-900/45">(otras secciones, opcional)</span>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {extrasIds.map((id) => {
+              const op = opcionesCategoria?.find((o) => o.id === id);
+              return (
+                <span key={id} className="inline-flex items-center gap-1 rounded-full bg-ocean-700/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-ocean-700">
+                  {op?.etiqueta.replace(/^[— ]+/, "") ?? "Sección"}
+                  <button
+                    type="button"
+                    aria-label="Quitar sección"
+                    disabled={!!creado}
+                    onClick={() => setExtrasIds((l) => l.filter((x) => x !== id))}
+                    className="rounded-full p-0.5 hover:bg-ocean-700/15"
+                  >
+                    ×
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+          <select
+            value=""
+            disabled={!!creado || !opcionesCategoria}
+            onChange={(e) => e.target.value && setExtrasIds((l) => [...l, e.target.value])}
+            className="mt-2 w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white"
+          >
+            <option value="">Agregar otra sección…</option>
+            {opcionesCategoria
+              ?.filter((o) => o.id !== categoriaId && !extrasIds.includes(o.id))
+              .map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.etiqueta}
+                </option>
+              ))}
+          </select>
         </div>
 
         {!editando && (
