@@ -7,7 +7,7 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
-## 1.17.0 — 7 dic 2026 — Personalizar la página pública desde el panel (y categorías rediseñadas)
+## 1.17.1 — 7 dic 2026 — Personalizar la página pública desde el panel (y categorías rediseñadas)
 - **Configuración → Página** ahora permite cambiar: la foto del banner (con vista previa y «volver a la de por defecto»), los avisos de la barra superior, el título de destacados, y foto, título y texto de las secciones Agua dulce y Agua salada. También se puede mostrar u ocultar cada sección de la portada.
 - Backend: nuevos campos en la configuración del sitio y `POST/DELETE /configuracion/sitio/imagen/:clave` (hero, dulce, salada; JPG/PNG/WEBP hasta 8 MB). Sin cambios en nada más: si no se toca, la portada se ve igual.
 - **Sitio público 1.18.0:** categorías rediseñadas (una tarjeta por sección con sus subcategorías, carrusel en celular) y `/comprar?categoria=` filtra la tienda; la portada lee los campos nuevos con valores por defecto si la API no los trae.
