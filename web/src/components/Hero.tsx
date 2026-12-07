@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import type { SitioConfig } from "@/lib/api";
+import { urlImagen, type SitioConfig } from "@/lib/api";
 import arrecife from "../../public/img/hero-arrecife.jpg";
 
 // Hero con fotografía de arrecife a todo el ancho. El encabezado queda encima (por eso el margen negativo).
@@ -12,14 +12,25 @@ import arrecife from "../../public/img/hero-arrecife.jpg";
 export function Hero({ config }: { config: SitioConfig }) {
   return (
     <section className="relative isolate -mt-20 overflow-hidden bg-ocean-800 text-white">
-      <Image
-        src={arrecife}
-        alt="Acuario de arrecife con corales y peces de colores"
-        fill
-        priority
-        sizes="100vw"
-        className="-z-20 object-cover object-center"
-      />
+      {config.heroImagenUrl ? (
+        // Foto subida desde el panel: viene de otro dominio, se sirve tal cual.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={urlImagen(config.heroImagenUrl) ?? ""}
+          alt="Portada de Conejo Aquatics"
+          fetchPriority="high"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+        />
+      ) : (
+        <Image
+          src={arrecife}
+          alt="Acuario de arrecife con corales y peces de colores"
+          fill
+          priority
+          sizes="100vw"
+          className="-z-20 object-cover object-center"
+        />
+      )}
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ocean-800/95 via-ocean-800/70 to-ocean-800/5 max-lg:bg-gradient-to-t max-lg:from-ocean-800/95 max-lg:via-ocean-800/45 max-lg:to-ocean-800/10" />
 
       <div className="relative mx-auto flex min-h-[620px] max-w-7xl flex-col justify-end px-5 pb-16 pt-32 lg:min-h-[680px] lg:justify-center lg:px-8 lg:pb-28">

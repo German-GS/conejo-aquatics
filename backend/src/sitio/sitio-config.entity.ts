@@ -66,6 +66,67 @@ export class SitioConfig {
   @Column({ type: 'varchar', length: 200, nullable: true })
   facebookUrl: string | null;
 
+  // --- Portada: foto del banner, barra de avisos, secciones de agua dulce y salada ---
+
+  // Ruta de la foto del banner (ej. /uploads/inventario/sitio-hero-….jpg). Null = la foto por defecto del sitio.
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  heroImagenUrl: string | null;
+
+  @Column({
+    type: 'jsonb',
+    default: () => `'["Cuarentena garantizada","Retiro en tienda","Envíos en el GAM","Mayoreo con factura"]'`,
+  })
+  avisos: string[];
+
+  @Column({ type: 'varchar', length: 120, default: 'Destacados de esta semana' })
+  destacadosTitulo: string;
+
+  @Column({ type: 'varchar', length: 120, default: 'Jardines acuáticos llenos de vida' })
+  aguaDulceTitulo: string;
+
+  @Column({
+    type: 'text',
+    default: 'Peces tropicales, plantas, sustratos y todo para un acuario plantado estable, con trazabilidad por lote.',
+  })
+  aguaDulceTexto: string;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  aguaDulceImagenUrl: string | null;
+
+  @Column({ type: 'varchar', length: 120, default: 'Arrecifes que se sienten vivos' })
+  aguaSaladaTitulo: string;
+
+  @Column({
+    type: 'text',
+    default: 'Peces marinos, corales e invertebrados con cuarentena verificada, y el equipo para mantenerlos.',
+  })
+  aguaSaladaTexto: string;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  aguaSaladaImagenUrl: string | null;
+
+  // --- Qué secciones se muestran en la portada ---
+  @Column({ type: 'boolean', default: true })
+  mostrarAvisos: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarCategorias: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarDestacados: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarAguaDulce: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarAguaSalada: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarBeneficios: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  mostrarMayoreo: boolean;
+
   @UpdateDateColumn({ name: 'actualizado_en' })
   actualizadoEn: Date;
 }

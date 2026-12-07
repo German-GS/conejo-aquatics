@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SitioConfig } from './sitio-config.entity.js';
+import { StorageService } from '../common/storage/storage.service.js';
 import type { ActualizarSitioConfigDto } from './dto/actualizar-sitio-config.dto.js';
 
 @Injectable()
@@ -9,6 +10,7 @@ export class SitioService {
   constructor(
     @InjectRepository(SitioConfig)
     private readonly repo: Repository<SitioConfig>,
+    private readonly storage: StorageService,
   ) {}
 
   async obtener(): Promise<SitioConfig> {
@@ -38,6 +40,57 @@ export class SitioService {
     if (dto.instagramUrl !== undefined) config.instagramUrl = dto.instagramUrl;
     if (dto.facebookUrl !== undefined) config.facebookUrl = dto.facebookUrl;
 
+    if (dto.avisos !== undefined) config.avisos = dto.avisos.map((a) => a.trim()).filter(Boolean);
+    if (dto.destacadosTitulo !== undefined) config.destacadosTitulo = dto.destacadosTitulo;
+    if (dto.aguaDulceTitulo !== undefined) config.aguaDulceTitulo = dto.aguaDulceTitulo;
+    if (dto.aguaDulceTexto !== undefined) config.aguaDulceTexto = dto.aguaDulceTexto;
+    if (dto.aguaSaladaTitulo !== undefined) config.aguaSaladaTitulo = dto.aguaSaladaTitulo;
+    if (dto.aguaSaladaTexto !== undefined) config.aguaSaladaTexto = dto.aguaSaladaTexto;
+    if (dto.mostrarAvisos !== undefined) config.mostrarAvisos = dto.mostrarAvisos;
+    if (dto.mostrarCategorias !== undefined) config.mostrarCategorias = dto.mostrarCategorias;
+    if (dto.mostrarDestacados !== undefined) config.mostrarDestacados = dto.mostrarDestacados;
+    if (dto.mostrarAguaDulce !== undefined) config.mostrarAguaDulce = dto.mostrarAguaDulce;
+    if (dto.mostrarAguaSalada !== undefined) config.mostrarAguaSalada = dto.mostrarAguaSalada;
+    if (dto.mostrarBeneficios !== undefined) config.mostrarBeneficios = dto.mostrarBeneficios;
+    if (dto.mostrarMayoreo !== undefined) config.mostrarMayoreo = dto.mostrarMayoreo;
+
     return this.repo.save(config);
   }
+
+  // Fotos de la portada: el banner y las dos secciones. Se guardan con nombre único (nunca se reutiliza,
+  // así el navegador puede cachearlas) y la foto anterior se borra.
+  async guardarImagen(clave: ClaveImagen, nombre: string, contenido: Buffer): Promise<SitioConfig> {
+    const config = await this.obtener();
+    const campo = CAMPO_IMAGEN[clave];
+    const anterior = config[campo];
+    await this.storage.guardar(nombre, contenido);
+    config[campo] = `/uploads/inventario/${nombre}`;
+    const guardada = await this.repo.save(config);
+    await this.borrarArchivo(anterior);
+    return guardada;
+  }
+
+  // Quita la foto personalizada: la portada vuelve a la foto por defecto.
+  async quitarImagen(clave: ClaveImagen): Promise<SitioConfig> {
+    const config = await this.obtener();
+    const campo = CAMPO_IMAGEN[clave];
+    const anterior = config[campo];
+    config[campo] = null;
+    const guardada = await this.repo.save(config);
+    await this.borrarArchivo(anterior);
+    return guardada;
+  }
+
+  private async borrarArchivo(ruta: string | null) {
+    const nombre = ruta?.split('/').pop();
+    if (nombre?.startsWith('sitio-')) await this.storage.eliminar(nombre).catch(() => undefined);
+  }
 }
+
+export const CLAVES_IMAGEN = ['hero', 'dulce', 'salada'] as const;
+export type ClaveImagen = (typeof CLAVES_IMAGEN)[number];
+const CAMPO_IMAGEN = {
+  hero: 'heroImagenUrl',
+  dulce: 'aguaDulceImagenUrl',
+  salada: 'aguaSaladaImagenUrl',
+} as const satisfies Record<ClaveImagen, keyof SitioConfig>;

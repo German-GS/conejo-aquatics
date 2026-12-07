@@ -2,20 +2,28 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ComprarTienda } from "@/components/tienda/ComprarTienda";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
+import { buscarNodo, idsConDescendientes } from "@/lib/categorias";
 
-export default async function ComprarPage() {
-  const [productos, puntos, config] = await Promise.all([
+export default async function ComprarPage({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
+  const { categoria } = await searchParams;
+  const [todos, puntos, config, arbol] = await Promise.all([
     publico.productos().catch(() => []),
     publico.puntosRetiro().catch(() => []),
     publico.sitioConfig().catch(() => SITIO_CONFIG_DEFECTO),
+    categoria ? publico.categorias().catch(() => []) : Promise.resolve([]),
   ]);
+
+  // Con ?categoria=<id> se muestran los productos de esa categoría y de las que cuelgan de ella.
+  const nodo = categoria ? buscarNodo(arbol, categoria) : undefined;
+  const ids = nodo ? idsConDescendientes(nodo) : null;
+  const productos = ids ? todos.filter((p) => p.categoria && ids.has(p.categoria.id)) : todos;
 
   return (
     <>
       <Navbar />
       <main className="flex-1 bg-mist-50/60 py-12">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
-          <ComprarTienda productos={productos} puntos={puntos} />
+          <ComprarTienda productos={productos} puntos={puntos} filtroNombre={nodo?.nombre} />
         </div>
       </main>
       <Footer config={config} />

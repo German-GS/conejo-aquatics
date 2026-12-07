@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
 
 export class ActualizarSitioConfigDto {
   @IsOptional()
@@ -70,4 +70,62 @@ export class ActualizarSitioConfigDto {
   @IsOptional()
   @IsUrl()
   facebookUrl?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  avisos?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  destacadosTitulo?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  aguaDulceTitulo?: string;
+
+  @IsOptional()
+  @IsString()
+  aguaDulceTexto?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  aguaSaladaTitulo?: string;
+
+  @IsOptional()
+  @IsString()
+  aguaSaladaTexto?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarAvisos?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarCategorias?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarDestacados?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarAguaDulce?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarAguaSalada?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarBeneficios?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mostrarMayoreo?: boolean;
 }

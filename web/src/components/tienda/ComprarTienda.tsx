@@ -10,9 +10,11 @@ import { publico, urlImagen, type Disponibilidad, type ProductoPublico, type Pun
 export function ComprarTienda({
   productos,
   puntos,
+  filtroNombre,
 }: {
   productos: ProductoPublico[];
   puntos: PuntoRetiro[];
+  filtroNombre?: string;
 }) {
   const { lineas, agregar, cantidadTotal } = useCarrito();
   const [puntoId, setPuntoId] = useState(puntos[0]?.id ?? "");
@@ -48,6 +50,14 @@ export function ComprarTienda({
         <h1 className="text-3xl font-bold text-abyss-900" style={{ fontFamily: "var(--font-display)" }}>
           Comprá en línea y retirá en tienda
         </h1>
+        {filtroNombre && (
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ocean-700 ring-1 ring-abyss-900/10">
+            Categoría: {filtroNombre}
+            <Link href="/comprar" className="text-abyss-900/50 underline-offset-2 hover:underline">
+              quitar filtro
+            </Link>
+          </p>
+        )}
         <p className="mt-2 max-w-2xl text-abyss-900/65">
           Elegí dónde querés retirar. Te mostramos lo que tiene en existencia ese punto. Pagás al retirar.
         </p>

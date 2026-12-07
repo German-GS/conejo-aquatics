@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Loader2, Megaphone, PanelTop, Phone } from "lucide-react";
-import { api, ApiError } from "@/lib/api";
+import { Check, Eye, ImagePlus, Layers, Loader2, Megaphone, PanelTop, Phone, Trash2 } from "lucide-react";
+import { api, API_URL, ApiError } from "@/lib/api";
 import type { SitioConfig } from "@/lib/sitio";
 import { inputClase } from "@/lib/estilos";
 
@@ -18,6 +18,106 @@ function Campo({
       </label>
       {children}
     </div>
+  );
+}
+
+type ClaveImagen = "hero" | "dulce" | "salada";
+type CampoImagen = "heroImagenUrl" | "aguaDulceImagenUrl" | "aguaSaladaImagenUrl";
+
+const SECCIONES_VISIBLES: { campo: keyof SitioConfig; label: string }[] = [
+  { campo: "mostrarAvisos", label: "Barra de avisos (arriba de todo)" },
+  { campo: "mostrarCategorias", label: "Categorías" },
+  { campo: "mostrarDestacados", label: "Productos destacados" },
+  { campo: "mostrarAguaDulce", label: "Sección Agua dulce" },
+  { campo: "mostrarAguaSalada", label: "Sección Agua salada" },
+  { campo: "mostrarBeneficios", label: "Beneficios (cuarentena, factura, etc.)" },
+  { campo: "mostrarMayoreo", label: "Banner de mayoreo" },
+];
+
+// Subida inmediata de una foto (no espera al botón «Guardar»). Sin foto propia la tienda usa la de por defecto.
+function FotoCampo({
+  label,
+  clave,
+  campo,
+  form,
+  onCambio,
+  onError,
+}: {
+  label: string;
+  clave: ClaveImagen;
+  campo: CampoImagen;
+  form: SitioConfig;
+  onCambio: (url: string | null) => void;
+  onError: (msg: string) => void;
+}) {
+  const [ocupado, setOcupado] = useState(false);
+  const url = form[campo];
+
+  async function subir(archivo: File | undefined) {
+    if (!archivo) return;
+    setOcupado(true);
+    try {
+      const r = await api.upload<SitioConfig>(`/configuracion/sitio/imagen/${clave}`, archivo);
+      onCambio(r[campo]);
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : "No se pudo subir la foto.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function quitar() {
+    setOcupado(true);
+    try {
+      await api.delete(`/configuracion/sitio/imagen/${clave}`);
+      onCambio(null);
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : "No se pudo quitar la foto.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Campo label={label}>
+      <div className="flex items-center gap-3">
+        <div className="flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-mist-100 text-xs text-abyss-900/40">
+          {url ? (
+            <img src={`${API_URL}${url}`} alt="" className="h-full w-full object-cover" />
+          ) : (
+            "Foto por defecto"
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-abyss-900/10 px-3.5 py-2 text-sm font-medium text-abyss-900 hover:bg-mist-100">
+            {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+            {url ? "Cambiar foto" : "Subir foto"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={ocupado}
+              className="hidden"
+              onChange={(e) => {
+                void subir(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {url && (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => void quitar()}
+              className="flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-abyss-900/60 hover:bg-mist-100"
+            >
+              <Trash2 className="h-4 w-4" />
+              Volver a la de por defecto
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="mt-1.5 text-xs text-abyss-900/45">JPG, PNG o WEBP, máximo 8 MB. Mejor horizontal y de buena calidad.</p>
+    </Campo>
   );
 }
 
@@ -66,6 +166,19 @@ export function SitioConfigForm() {
         email: form.email,
         instagramUrl: form.instagramUrl?.trim() || null,
         facebookUrl: form.facebookUrl?.trim() || null,
+        avisos: form.avisos.map((a) => a.trim()).filter(Boolean),
+        destacadosTitulo: form.destacadosTitulo,
+        aguaDulceTitulo: form.aguaDulceTitulo,
+        aguaDulceTexto: form.aguaDulceTexto,
+        aguaSaladaTitulo: form.aguaSaladaTitulo,
+        aguaSaladaTexto: form.aguaSaladaTexto,
+        mostrarAvisos: form.mostrarAvisos,
+        mostrarCategorias: form.mostrarCategorias,
+        mostrarDestacados: form.mostrarDestacados,
+        mostrarAguaDulce: form.mostrarAguaDulce,
+        mostrarAguaSalada: form.mostrarAguaSalada,
+        mostrarBeneficios: form.mostrarBeneficios,
+        mostrarMayoreo: form.mostrarMayoreo,
       });
       setForm(actualizado);
       setGuardado(true);
@@ -111,6 +224,15 @@ export function SitioConfigForm() {
             <PanelTop className="h-4 w-4 text-ocean-700" />
             Portada
           </div>
+
+          <FotoCampo
+            label="Foto del banner"
+            clave="hero"
+            campo="heroImagenUrl"
+            form={form}
+            onCambio={(u) => actualizar("heroImagenUrl", u)}
+            onError={setError}
+          />
 
           <Campo label="Insignia (arriba del título)">
             <input
@@ -162,6 +284,79 @@ export function SitioConfigForm() {
               />
             </Campo>
           </div>
+        </section>
+
+        <section className="space-y-4 border-t border-abyss-900/5 pt-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-abyss-900">
+            <Eye className="h-4 w-4 text-ocean-700" />
+            Qué secciones se muestran
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SECCIONES_VISIBLES.map(({ campo, label }) => (
+              <label key={campo} className="flex cursor-pointer items-center gap-2.5 text-sm text-abyss-900/80">
+                <input
+                  type="checkbox"
+                  checked={form[campo] as boolean}
+                  onChange={(e) => actualizar(campo, e.target.checked as never)}
+                  className="h-4 w-4 accent-ocean-700"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-abyss-900/45">
+            Los productos destacados se escogen en la lista «Productos destacados» que está debajo de este formulario.
+          </p>
+        </section>
+
+        <section className="space-y-4 border-t border-abyss-900/5 pt-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-abyss-900">
+            <Megaphone className="h-4 w-4 text-ocean-700" />
+            Barra de avisos y destacados
+          </div>
+          <Campo label="Avisos de la barra superior (uno por línea, máximo 8)">
+            <textarea
+              rows={4}
+              value={form.avisos.join("\n")}
+              onChange={(e) => actualizar("avisos", e.target.value.split("\n").slice(0, 8))}
+              className={inputClase}
+            />
+          </Campo>
+          <Campo label="Título de la sección de destacados">
+            <input
+              value={form.destacadosTitulo}
+              onChange={(e) => actualizar("destacadosTitulo", e.target.value)}
+              className={inputClase}
+            />
+          </Campo>
+        </section>
+
+        <section className="space-y-4 border-t border-abyss-900/5 pt-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-abyss-900">
+            <Layers className="h-4 w-4 text-ocean-700" />
+            Sección Agua dulce
+          </div>
+          <FotoCampo label="Foto" clave="dulce" campo="aguaDulceImagenUrl" form={form} onCambio={(u) => actualizar("aguaDulceImagenUrl", u)} onError={setError} />
+          <Campo label="Título">
+            <input value={form.aguaDulceTitulo} onChange={(e) => actualizar("aguaDulceTitulo", e.target.value)} className={inputClase} />
+          </Campo>
+          <Campo label="Texto">
+            <textarea rows={2} value={form.aguaDulceTexto} onChange={(e) => actualizar("aguaDulceTexto", e.target.value)} className={inputClase} />
+          </Campo>
+        </section>
+
+        <section className="space-y-4 border-t border-abyss-900/5 pt-6">
+          <div className="flex items-center gap-2 text-sm font-semibold text-abyss-900">
+            <Layers className="h-4 w-4 text-ocean-700" />
+            Sección Agua salada
+          </div>
+          <FotoCampo label="Foto" clave="salada" campo="aguaSaladaImagenUrl" form={form} onCambio={(u) => actualizar("aguaSaladaImagenUrl", u)} onError={setError} />
+          <Campo label="Título">
+            <input value={form.aguaSaladaTitulo} onChange={(e) => actualizar("aguaSaladaTitulo", e.target.value)} className={inputClase} />
+          </Campo>
+          <Campo label="Texto">
+            <textarea rows={2} value={form.aguaSaladaTexto} onChange={(e) => actualizar("aguaSaladaTexto", e.target.value)} className={inputClase} />
+          </Campo>
         </section>
 
         <section className="space-y-4 border-t border-abyss-900/5 pt-6">

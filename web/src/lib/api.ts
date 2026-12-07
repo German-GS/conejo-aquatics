@@ -36,6 +36,22 @@ export type SitioConfig = {
   email: string;
   instagramUrl: string | null;
   facebookUrl: string | null;
+  heroImagenUrl: string | null;
+  avisos: string[];
+  destacadosTitulo: string;
+  aguaDulceTitulo: string;
+  aguaDulceTexto: string;
+  aguaDulceImagenUrl: string | null;
+  aguaSaladaTitulo: string;
+  aguaSaladaTexto: string;
+  aguaSaladaImagenUrl: string | null;
+  mostrarAvisos: boolean;
+  mostrarCategorias: boolean;
+  mostrarDestacados: boolean;
+  mostrarAguaDulce: boolean;
+  mostrarAguaSalada: boolean;
+  mostrarBeneficios: boolean;
+  mostrarMayoreo: boolean;
 };
 
 async function obtener<T>(path: string): Promise<T> {
@@ -66,6 +82,24 @@ export const SITIO_CONFIG_DEFECTO: SitioConfig = {
   email: "hola@conejoaquatics.cr",
   instagramUrl: null,
   facebookUrl: null,
+  heroImagenUrl: null,
+  avisos: ["Cuarentena garantizada", "Retiro en tienda", "Envíos en el GAM", "Mayoreo con factura"],
+  destacadosTitulo: "Destacados de esta semana",
+  aguaDulceTitulo: "Jardines acuáticos llenos de vida",
+  aguaDulceTexto:
+    "Peces tropicales, plantas, sustratos y todo para un acuario plantado estable, con trazabilidad por lote.",
+  aguaDulceImagenUrl: null,
+  aguaSaladaTitulo: "Arrecifes que se sienten vivos",
+  aguaSaladaTexto:
+    "Peces marinos, corales e invertebrados con cuarentena verificada, y el equipo para mantenerlos.",
+  aguaSaladaImagenUrl: null,
+  mostrarAvisos: true,
+  mostrarCategorias: true,
+  mostrarDestacados: true,
+  mostrarAguaDulce: true,
+  mostrarAguaSalada: true,
+  mostrarBeneficios: true,
+  mostrarMayoreo: true,
 };
 
 // Punto donde el cliente recoge su pedido: el local o un acuario en consignación.

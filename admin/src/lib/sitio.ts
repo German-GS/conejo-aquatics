@@ -15,6 +15,22 @@ export type SitioConfig = {
   email: string;
   instagramUrl: string | null;
   facebookUrl: string | null;
+  heroImagenUrl: string | null;
+  avisos: string[];
+  destacadosTitulo: string;
+  aguaDulceTitulo: string;
+  aguaDulceTexto: string;
+  aguaDulceImagenUrl: string | null;
+  aguaSaladaTitulo: string;
+  aguaSaladaTexto: string;
+  aguaSaladaImagenUrl: string | null;
+  mostrarAvisos: boolean;
+  mostrarCategorias: boolean;
+  mostrarDestacados: boolean;
+  mostrarAguaDulce: boolean;
+  mostrarAguaSalada: boolean;
+  mostrarBeneficios: boolean;
+  mostrarMayoreo: boolean;
   actualizadoEn: string;
 };
 

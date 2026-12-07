@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
 import { ArrowRight } from "lucide-react";
-import { publico, type NodoCategoria, type ProductoPublico } from "@/lib/api";
+import Link from "next/link";
+import { publico, urlImagen, type NodoCategoria, type ProductoPublico, type SitioConfig } from "@/lib/api";
+import { idsConDescendientes } from "@/lib/categorias";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 import aguaDulce from "../../public/img/agua-dulce.jpg";
 import arrecife from "../../public/img/hero-arrecife.jpg";
@@ -20,34 +22,42 @@ function buscar(arbol: NodoCategoria[], regex: RegExp): NodoCategoria | undefine
 
 // Agua dulce y agua salada: dos secciones de la portada con su propia ambientación.
 // Dulce usa la paleta verde azulada (clase tema-dulce); marina usa la paleta azul-violeta de la marca.
-export function AguaSecciones() {
+export function AguaSecciones({ config }: { config: SitioConfig }) {
   const [arbol, setArbol] = useState<NodoCategoria[]>([]);
+  const [todos, setTodos] = useState<ProductoPublico[]>([]);
 
   useEffect(() => {
     publico.categorias().then(setArbol).catch(() => setArbol([]));
+    publico.productos().then(setTodos).catch(() => setTodos([]));
   }, []);
 
   return (
     <>
+      {config.mostrarAguaDulce && (
       <Seccion
         tema="dulce"
         eyebrow="Agua dulce"
-        titulo="Jardines acuáticos llenos de vida"
-        texto="Peces tropicales, plantas, sustratos y todo para un acuario plantado estable, con trazabilidad por lote."
-        imagen={aguaDulce}
+        titulo={config.aguaDulceTitulo}
+        texto={config.aguaDulceTexto}
+        imagen={config.aguaDulceImagenUrl ? urlImagen(config.aguaDulceImagenUrl)! : aguaDulce}
         alt="Acuario plantado de agua dulce con discos, escalares y neones"
         categoria={buscar(arbol, /dulce/i)}
+        todos={todos}
       />
+      )}
+      {config.mostrarAguaSalada && (
       <Seccion
         tema="marino"
         eyebrow="Agua salada"
-        titulo="Arrecifes que se sienten vivos"
-        texto="Peces marinos, corales e invertebrados con cuarentena verificada, y el equipo para mantenerlos."
-        imagen={arrecife}
+        titulo={config.aguaSaladaTitulo}
+        texto={config.aguaSaladaTexto}
+        imagen={config.aguaSaladaImagenUrl ? urlImagen(config.aguaSaladaImagenUrl)! : arrecife}
         alt="Acuario de arrecife con corales y peces marinos"
         categoria={buscar(arbol, /salad|marin/i)}
+        todos={todos}
         invertir
       />
+      )}
     </>
   );
 }
@@ -60,28 +70,27 @@ function Seccion({
   imagen,
   alt,
   categoria,
+  todos,
   invertir = false,
 }: {
   tema: "dulce" | "marino";
   eyebrow: string;
   titulo: string;
   texto: string;
-  imagen: StaticImageData;
+  imagen: StaticImageData | string;
   alt: string;
   categoria?: NodoCategoria;
+  todos: ProductoPublico[];
   invertir?: boolean;
 }) {
-  const [productos, setProductos] = useState<ProductoPublico[]>([]);
   const oscuro = tema === "marino";
   const id = categoria ? `seccion-${categoria.slug}` : tema === "dulce" ? "agua-dulce" : "agua-salada";
-
-  useEffect(() => {
-    if (!categoria) return;
-    publico
-      .productos(categoria.id)
-      .then((lista) => setProductos(lista.filter((p) => p.stock > 0).slice(0, 4)))
-      .catch(() => setProductos([]));
-  }, [categoria]);
+  // Productos de la sección y de las categorías que cuelgan de ella, con existencias.
+  const productos = useMemo(() => {
+    if (!categoria) return [];
+    const ids = idsConDescendientes(categoria);
+    return todos.filter((p) => p.categoria && ids.has(p.categoria.id) && p.stock > 0).slice(0, 4);
+  }, [categoria, todos]);
 
   return (
     <section id={id} className={`${tema === "dulce" ? "tema-dulce" : ""} px-5 py-6 lg:px-8 lg:py-8`}>
@@ -92,7 +101,7 @@ function Seccion({
       >
         <div className={`grid lg:grid-cols-2 ${invertir ? "lg:[&>*:first-child]:order-2" : ""}`}>
           <div className="relative min-h-[260px] lg:min-h-[460px]">
-            <Image src={imagen} alt={alt} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            <Image src={imagen} alt={alt} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" unoptimized={typeof imagen === "string"} />
             <div
               className={`absolute inset-0 ${
                 oscuro
@@ -124,8 +133,8 @@ function Seccion({
               </div>
             )}
 
-            <a
-              href={categoria ? `#seccion-${categoria.slug}` : "#catalogo"}
+            <Link
+              href={categoria ? `/comprar?categoria=${categoria.id}` : "/comprar"}
               className={`group mt-7 inline-flex w-fit items-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition ${
                 oscuro
                   ? "bg-turquoise-500 text-abyss-900 hover:bg-turquoise-400"
@@ -134,7 +143,7 @@ function Seccion({
             >
               Ver {eyebrow.toLowerCase()}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
+            </Link>
           </div>
         </div>
       </div>

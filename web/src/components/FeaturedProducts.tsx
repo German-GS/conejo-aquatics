@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { publico, type ProductoPublico } from "@/lib/api";
 import { TarjetaProducto } from "@/components/TarjetaProducto";
 
-export function FeaturedProducts() {
+export function FeaturedProducts({ titulo }: { titulo: string }) {
   const [productos, setProductos] = useState<ProductoPublico[] | null>(null);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function FeaturedProducts() {
               className="text-3xl font-bold text-abyss-900 sm:text-4xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Destacados de esta semana
+              {titulo}
             </h2>
           </div>
         </div>
