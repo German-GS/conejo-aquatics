@@ -7,6 +7,9 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.18.1 — 7 dic 2026 — Inventario con búsqueda, filtro por categoría y orden
+- **Inventario:** buscador (nombre, código o categoría; sin importar mayúsculas ni tildes), filtro por categoría y orden A–Z por defecto. Al pulsar el título de una columna (Nombre, Categoría, Precios, Stock) ordena por ella; otro clic invierte. Contador de resultados y lista de 50 en 50 («Mostrar más / todos»). «Stock bajo» sigue mostrando primero lo de menos stock.
+
 ## 1.18.0 — 7 dic 2026 — Tienda con catálogo primero y retiro en consignación por producto
 - **Tienda en línea:** `/comprar` y las categorías abren directo en los productos (ya no hay que elegir tienda primero). El menú superior y las tarjetas de categoría llevan al catálogo filtrado, con atajos de subcategoría; una categoría sin productos lo dice y ofrece ver todo.
 - **Retiro en consignación por producto:** nuevo interruptor en Inventario («Se puede retirar en acuarios de consignación», apagado por defecto; por ahora solo la sal). Esos productos permiten elegir dónde retirar (local, Heredia, Cartago…) según las existencias de cada punto; el resto solo se retira en el local. Si el carrito mezcla puntos se crea un pedido por punto, cada uno con su número. Backend: `GET /publico/existencias`, `ubicacionId` opcional por línea en `POST /publico/pedidos` (respuesta con `pedidos`), validación de que solo los productos marcados vayan a un acuario.

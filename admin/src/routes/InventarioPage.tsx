@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Award, BookOpen, Boxes, Download, Eye, FileSpreadsheet, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Award, BookOpen, Boxes, Download, Eye, FileSpreadsheet, Loader2, MapPin, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
 import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatColones } from "@/lib/format";
@@ -18,6 +18,7 @@ import { ImportarExcelModal } from "@/components/inventario/ImportarExcelModal";
 import { CatalogoPdfModal } from "@/components/inventario/CatalogoPdfModal";
 import { UbicacionesModal } from "@/components/inventario/UbicacionesModal";
 import { useUbicaciones } from "@/lib/ubicaciones";
+import { inputClase } from "@/lib/estilos";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { TOP_MAS_VENDIDOS, type MasVendidos } from "@/lib/ventas-historicas";
 
@@ -27,6 +28,12 @@ const FILTROS: { clave: FiltroInventario; label: string }[] = [
   { clave: "sin-stock", label: "Sin stock" },
   { clave: "animales", label: "Animales vivos" },
 ];
+
+type CampoOrden = "nombre" | "categoria" | "precioDetalle" | "precioMayoreo" | "stock";
+const POR_PAGINA = 50;
+
+// Para buscar sin importar mayúsculas ni tildes («peceras» encuentra «Pecerás»).
+const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function InventarioPage() {
   const { tienePermiso } = useAuth();
@@ -45,6 +52,11 @@ export default function InventarioPage() {
     setParams(f === "todos" ? {} : { filtro: f }, { replace: true });
   }
 
+  const [busqueda, setBusqueda] = useState("");
+  const [categoriaFiltro, setCategoriaFiltro] = useState("");
+  // null = orden por defecto (A–Z; en «stock bajo», el de menos stock primero).
+  const [orden, setOrden] = useState<{ campo: CampoOrden; asc: boolean } | null>(null);
+  const [limite, setLimite] = useState(POR_PAGINA);
   const [items, setItems] = useState<InventarioItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -130,11 +142,43 @@ export default function InventarioPage() {
     [items],
   );
 
-  // En "stock bajo" y "sin stock" lo que más urge va primero: el de menos stock.
+  const categorias = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const i of items ?? []) if (i.categoria) mapa.set(i.categoria.id, i.categoria.nombre);
+    return [...mapa].sort((x, y) => x[1].localeCompare(y[1], "es"));
+  }, [items]);
+
+  function ordenarPor(campo: CampoOrden) {
+    setOrden((o) => (o?.campo === campo ? { campo, asc: !o.asc } : { campo, asc: true }));
+  }
+
+  // Filtro de pestaña + búsqueda (nombre, código, categoría) + categoría, y luego el orden elegido.
   const visibles = useMemo(() => {
-    const lista = items?.filter((i) => coincideFiltro(i, filtro)) ?? null;
-    return lista && filtro === "stock-bajo" ? [...lista].sort((a, b) => a.stock - b.stock) : lista;
-  }, [items, filtro]);
+    if (!items) return null;
+    const q = normalizar(busqueda.trim());
+    const lista = items.filter(
+      (i) =>
+        coincideFiltro(i, filtro) &&
+        (!categoriaFiltro || i.categoria?.id === categoriaFiltro) &&
+        (!q || normalizar(`${i.nombre} ${i.codigo ?? ""} ${i.categoria?.nombre ?? ""}`).includes(q)),
+    );
+    const efectivo = orden ?? (filtro === "stock-bajo" ? { campo: "stock" as const, asc: true } : { campo: "nombre" as const, asc: true });
+    const valor = (i: InventarioItem): string | number =>
+      efectivo.campo === "categoria"
+        ? (i.categoria?.nombre ?? "")
+        : efectivo.campo === "precioDetalle" || efectivo.campo === "precioMayoreo"
+          ? Number(i[efectivo.campo])
+          : i[efectivo.campo];
+    return [...lista].sort((x, y) => {
+      const a = valor(x);
+      const b = valor(y);
+      const r = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "es", { sensitivity: "base", numeric: true });
+      return (efectivo.asc ? r : -r) || x.nombre.localeCompare(y.nombre, "es", { sensitivity: "base" });
+    });
+  }, [items, filtro, busqueda, categoriaFiltro, orden]);
+
+  // Al cambiar búsqueda, filtro u orden se vuelve a la primera tanda.
+  useEffect(() => setLimite(POR_PAGINA), [busqueda, filtro, categoriaFiltro, orden]);
 
   async function confirmarEliminar() {
     if (!itemEliminar) return;
@@ -240,22 +284,73 @@ export default function InventarioPage() {
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
+          <input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, código o categoría…"
+            aria-label="Buscar en el inventario"
+            className={`${inputClase} !pl-10 !pr-9`}
+          />
+          {busqueda && (
+            <button
+              type="button"
+              aria-label="Limpiar búsqueda"
+              onClick={() => setBusqueda("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-abyss-900/40 hover:bg-mist-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <select
+          value={categoriaFiltro}
+          onChange={(e) => setCategoriaFiltro(e.target.value)}
+          aria-label="Filtrar por categoría"
+          className={`${inputClase} !w-auto`}
+        >
+          <option value="">Todas las categorías</option>
+          {categorias.map(([id, nombre]) => (
+            <option key={id} value={id}>
+              {nombre}
+            </option>
+          ))}
+        </select>
+        {items && visibles && (
+          <span className="text-sm text-abyss-900/50">
+            {visibles.length === items.length ? `${items.length} productos` : `${visibles.length} de ${items.length}`}
+          </span>
+        )}
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-abyss-900/5 bg-white shadow-sm">
         <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-abyss-900/5 bg-mist-50/60 text-xs font-semibold uppercase tracking-wide text-abyss-900/45">
             <tr>
-              <th className="px-5 py-3">Nombre</th>
-              <th className="px-5 py-3">Categoría</th>
+              <th className="px-5 py-3">
+                <EncabezadoOrden label="Nombre" campo="nombre" orden={orden} onClick={ordenarPor} />
+              </th>
+              <th className="px-5 py-3">
+                <EncabezadoOrden label="Categoría" campo="categoria" orden={orden} onClick={ordenarPor} />
+              </th>
               <th className="px-5 py-3">Tipo</th>
-              <th className="px-5 py-3">Precio detalle</th>
-              <th className="px-5 py-3">Precio mayoreo</th>
-              <th className="px-5 py-3">Stock</th>
+              <th className="px-5 py-3">
+                <EncabezadoOrden label="Precio detalle" campo="precioDetalle" orden={orden} onClick={ordenarPor} />
+              </th>
+              <th className="px-5 py-3">
+                <EncabezadoOrden label="Precio mayoreo" campo="precioMayoreo" orden={orden} onClick={ordenarPor} />
+              </th>
+              <th className="px-5 py-3">
+                <EncabezadoOrden label="Stock" campo="stock" orden={orden} onClick={ordenarPor} />
+              </th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-abyss-900/5">
-            {visibles?.map((item) => (
+            {visibles?.slice(0, limite).map((item) => (
               <tr key={item.id} className="transition-colors hover:bg-mist-50/60">
                 <td className="flex items-center gap-2.5 px-5 py-3.5 font-medium text-abyss-900">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-mist-100 text-abyss-900/40">
@@ -368,6 +463,23 @@ export default function InventarioPage() {
         </table>
         </div>
 
+        {visibles && visibles.length > limite && (
+          <div className="flex items-center justify-center gap-3 border-t border-abyss-900/5 px-5 py-4 text-sm">
+            <span className="text-abyss-900/50">
+              Mostrando {limite} de {visibles.length}
+            </span>
+            <button
+              onClick={() => setLimite((l) => l + POR_PAGINA)}
+              className="rounded-xl border border-abyss-900/10 px-4 py-2 font-semibold text-abyss-900/70 hover:bg-mist-100"
+            >
+              Mostrar {Math.min(POR_PAGINA, visibles.length - limite)} más
+            </button>
+            <button onClick={() => setLimite(visibles.length)} className="font-semibold text-ocean-700 hover:underline">
+              Mostrar todos
+            </button>
+          </div>
+        )}
+
         {items?.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <Boxes className="h-8 w-8 text-abyss-900/20" />
@@ -383,10 +495,16 @@ export default function InventarioPage() {
             <p className="text-sm text-abyss-900/45">
               {filtro === "stock-bajo"
                 ? "Ningún producto tiene stock bajo. 🎉"
-                : "Ningún producto coincide con este filtro."}
+                : busqueda || categoriaFiltro
+                  ? "Ningún producto coincide con tu búsqueda."
+                  : "Ningún producto coincide con este filtro."}
             </p>
             <button
-              onClick={() => elegirFiltro("todos")}
+              onClick={() => {
+                elegirFiltro("todos");
+                setBusqueda("");
+                setCategoriaFiltro("");
+              }}
               className="text-sm font-semibold text-ocean-700 hover:underline"
             >
               Ver todo el inventario
@@ -466,5 +584,32 @@ export default function InventarioPage() {
         />
       )}
     </div>
+  );
+}
+
+// Título de columna que ordena al pulsarlo: primer clic A–Z (o menor a mayor), segundo clic al revés.
+function EncabezadoOrden({
+  label,
+  campo,
+  orden,
+  onClick,
+}: {
+  label: string;
+  campo: CampoOrden;
+  orden: { campo: CampoOrden; asc: boolean } | null;
+  onClick: (c: CampoOrden) => void;
+}) {
+  const activo = (orden?.campo ?? "nombre") === campo;
+  const asc = orden ? orden.asc : true;
+  const Icono = !activo ? ArrowUpDown : asc ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(campo)}
+      className={`flex items-center gap-1 uppercase tracking-wide hover:text-ocean-700 ${activo ? "text-ocean-700" : ""}`}
+    >
+      {label}
+      <Icono className="h-3 w-3" />
+    </button>
   );
 }
