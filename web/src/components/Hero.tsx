@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { urlImagen, type SitioConfig } from "@/lib/api";
@@ -119,19 +120,19 @@ export function Hero({ config }: { config: SitioConfig }) {
           <p className="mt-5 text-base leading-relaxed text-white/80 lg:text-lg">{config.heroSubtitulo}</p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:gap-4">
-            <a
-              href="#catalogo"
+            <Link
+              href="/comprar"
               className="group inline-flex items-center justify-center gap-2 rounded-full bg-turquoise-500 px-7 py-3.5 text-sm font-bold text-abyss-900 shadow-lg shadow-abyss-950/30 transition hover:bg-turquoise-400"
             >
               {config.heroCta1Label}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
-            <a
-              href="#mayoreo"
+            </Link>
+            <Link
+              href="/#mayoreo"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-white/10 px-7 py-3.5 text-sm font-semibold text-white ring-1 ring-white/40 backdrop-blur transition hover:bg-white/20"
             >
               {config.heroCta2Label}
-            </a>
+            </Link>
           </div>
         </motion.div>
       </div>

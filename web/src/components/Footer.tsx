@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import logoBlanco from "../../public/logo-blanco.png";
 import type { SitioConfig } from "@/lib/api";
@@ -25,11 +26,21 @@ function FacebookIcon(props: React.SVGProps<SVGSVGElement>) {
 const COLUMNS = [
   {
     title: "Tienda",
-    links: ["Peces", "Plantas acuáticas", "Equipo y filtros", "Alimento y salud"],
+    links: [
+      { label: "Peces", href: "/comprar?q=peces" },
+      { label: "Plantas acuáticas", href: "/comprar?q=planta" },
+      { label: "Equipo y filtros", href: "/comprar?q=filtro" },
+      { label: "Alimento y salud", href: "/comprar?q=alimento" },
+    ],
   },
   {
     title: "Ayuda",
-    links: ["Cómo comprar", "Envíos y retiro", "Cuenta mayorista", "Preguntas frecuentes"],
+    links: [
+      { label: "Cómo comprar", href: "/ayuda#como-comprar" },
+      { label: "Envíos y retiro", href: "/ayuda#envios-y-retiro" },
+      { label: "Cuenta mayorista", href: "/ayuda#cuenta-mayorista" },
+      { label: "Preguntas frecuentes", href: "/ayuda#preguntas-frecuentes" },
+    ],
   },
 ];
 
@@ -78,13 +89,13 @@ export function Footer({ config }: { config: SitioConfig }) {
               </h3>
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href="#"
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
                       className="text-sm text-mist-100/60 transition-colors hover:text-turquoise-300"
                     >
-                      {link}
-                    </a>
+                      {link.label}
+                    </Link>
                   </li>
                 ))}
               </ul>

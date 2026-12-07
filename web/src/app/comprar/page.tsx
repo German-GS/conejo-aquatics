@@ -4,8 +4,8 @@ import { ComprarTienda } from "@/components/tienda/ComprarTienda";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
 import { buscarNodo, hermanasDe, idsConDescendientes } from "@/lib/categorias";
 
-export default async function ComprarPage({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
-  const { categoria } = await searchParams;
+export default async function ComprarPage({ searchParams }: { searchParams: Promise<{ categoria?: string; q?: string }> }) {
+  const { categoria, q } = await searchParams;
   const [todos, puntos, config, arbol] = await Promise.all([
     publico.productos().catch(() => []),
     publico.puntosRetiro().catch(() => []),
@@ -28,6 +28,7 @@ export default async function ComprarPage({ searchParams }: { searchParams: Prom
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <ComprarTienda productos={productos} puntos={puntos} filtroNombre={nodo?.nombre}
             categoriaActiva={nodo?.id}
+            busquedaInicial={q ?? ""}
             atajos={atajos.map((a) => ({ id: a.id, nombre: a.nombre }))}
           />
         </div>

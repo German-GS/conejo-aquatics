@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ChevronDown, Menu, Search, ShoppingCart, X } from "lucide-react";
 import { publico, type NodoCategoria } from "@/lib/api";
@@ -16,6 +17,9 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
   const [open, setOpen] = useState(false);
   const [secciones, setSecciones] = useState<NodoCategoria[]>([]);
   const [dropdownAbierto, setDropdownAbierto] = useState<string | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [termino, setTermino] = useState("");
+  const router = useRouter();
   const { cantidadTotal } = useCarrito();
 
   useEffect(() => {
@@ -32,7 +36,24 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
       .catch(() => setSecciones([]));
   }, []);
 
-  const claro = sobreHero && !scrolled;
+  function buscar(e: React.FormEvent) {
+    e.preventDefault();
+    const q = termino.trim();
+    if (!q) return;
+    setBuscando(false);
+    setOpen(false);
+    router.push(`/comprar?q=${encodeURIComponent(q)}`);
+  }
+
+  // Esc cierra el buscador.
+  useEffect(() => {
+    if (!buscando) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setBuscando(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [buscando]);
+
+  const claro = sobreHero && !scrolled && !buscando;
   const enlace = claro ? "text-white/85 hover:text-white" : "text-abyss-900/70 hover:text-ocean-700";
   const icono = claro ? "text-white hover:bg-white/15" : "text-abyss-900/70 hover:bg-mist-100 hover:text-ocean-700";
 
@@ -120,10 +141,12 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
 
         <div className="hidden items-center gap-1.5 lg:flex">
           <button
-            aria-label="Buscar"
+            aria-label={buscando ? "Cerrar búsqueda" : "Buscar"}
+            aria-expanded={buscando}
+            onClick={() => setBuscando((v) => !v)}
             className={`rounded-full p-2.5 transition-colors ${icono}`}
           >
-            <Search className="h-5 w-5" />
+            {buscando ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
           </button>
           <CuentaMenu claro={claro} />
           <Link
@@ -149,8 +172,44 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
         </button>
       </nav>
 
+      {buscando && (
+        <form
+          onSubmit={buscar}
+          role="search"
+          className="hidden border-t border-abyss-900/5 bg-white px-5 py-4 shadow-xl shadow-abyss-950/10 lg:block"
+        >
+          <div className="relative mx-auto max-w-2xl">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
+            <input
+              autoFocus
+              value={termino}
+              onChange={(e) => setTermino(e.target.value)}
+              placeholder="Buscá un producto… (ej. sal, filtro, luces)"
+              aria-label="Buscar productos"
+              className="w-full rounded-full border border-abyss-900/10 bg-white py-3 pl-11 pr-28 text-sm text-abyss-900 outline-none focus:border-turquoise-500"
+            />
+            <button
+              type="submit"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-ocean-700 px-5 py-2 text-sm font-semibold text-white hover:bg-ocean-800"
+            >
+              Buscar
+            </button>
+          </div>
+        </form>
+      )}
+
       {open && (
         <div className="max-h-[70vh] overflow-y-auto border-t border-abyss-900/5 bg-white px-5 py-4 lg:hidden">
+          <form onSubmit={buscar} role="search" className="relative mb-3">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
+            <input
+              value={termino}
+              onChange={(e) => setTermino(e.target.value)}
+              placeholder="Buscá un producto…"
+              aria-label="Buscar productos"
+              className="w-full rounded-xl border border-abyss-900/10 bg-white py-2.5 pl-10 pr-3.5 text-sm outline-none focus:border-turquoise-500"
+            />
+          </form>
           <div className="flex flex-col gap-1">
             {secciones.map((seccion) => (
               <div key={seccion.id}>

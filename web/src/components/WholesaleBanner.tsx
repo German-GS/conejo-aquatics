@@ -30,7 +30,7 @@ export function WholesaleBanner({ config }: { config: SitioConfig }) {
           {config.bannerMayoreoSubtitulo}
         </p>
         <a
-          href="#"
+          href={`mailto:${config.email}?subject=${encodeURIComponent("Quiero una cuenta mayorista")}`}
           className="group relative mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-ocean-800 shadow-lg transition-transform hover:scale-[1.03]"
         >
           {config.bannerMayoreoCtaLabel}

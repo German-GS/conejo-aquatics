@@ -7,6 +7,11 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## Sitio público 1.19.1 — 7 dic 2026 — Lupa, botón de catálogo y enlaces que no funcionaban
+- La lupa del menú ahora abre un buscador (también en el menú del celular) que lleva a `/comprar?q=…`; la búsqueda ignora mayúsculas y tildes.
+- «Ver catálogo» de la portada lleva a la tienda (antes apuntaba a una sección que no siempre existe).
+- Pie de página y banner de mayoreo: los enlaces de Tienda buscan en el catálogo, «Solicitar cuenta mayorista» abre un correo a Conejo, y los de Ayuda llevan a la nueva página `/ayuda` (cómo comprar, envíos y retiro, cuenta mayorista, preguntas frecuentes). Solo cambia el sitio público; no hay paquete para el Panel.
+
 ## 1.18.1 — 7 dic 2026 — Inventario con búsqueda, filtro por categoría y orden
 - **Inventario:** buscador (nombre, código o categoría; sin importar mayúsculas ni tildes), filtro por categoría y orden A–Z por defecto. Al pulsar el título de una columna (Nombre, Categoría, Precios, Stock) ordena por ella; otro clic invierte. Contador de resultados y lista de 50 en 50 («Mostrar más / todos»). «Stock bajo» sigue mostrando primero lo de menos stock.
 

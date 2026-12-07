@@ -13,18 +13,22 @@ export function ComprarTienda({
   puntos,
   filtroNombre,
   categoriaActiva,
+  busquedaInicial = "",
   atajos = [],
 }: {
   productos: ProductoPublico[];
   puntos: PuntoRetiro[];
   filtroNombre?: string;
   categoriaActiva?: string;
+  busquedaInicial?: string;
   atajos?: { id: string; nombre: string }[];
 }) {
   const { lineas, agregar, cantidadTotal } = useCarrito();
   const [existencias, setExistencias] = useState<MapaExistencias | null>(null);
   const [eleccion, setEleccion] = useState<Record<string, string>>({});
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaInicial);
+  // Si llega otra búsqueda desde el menú (misma página), se actualiza el cuadro.
+  useEffect(() => setBusqueda(busquedaInicial), [busquedaInicial]);
   const principal = puntoPrincipal(puntos);
 
   useEffect(() => {
@@ -35,8 +39,9 @@ export function ComprarTienda({
   }, []);
 
   const visibles = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    return productos.filter((p) => !q || p.nombre.toLowerCase().includes(q));
+    const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const q = sinTildes(busqueda.trim());
+    return productos.filter((p) => !q || sinTildes(p.nombre).includes(q));
   }, [productos, busqueda]);
 
   if (puntos.length === 0) {
