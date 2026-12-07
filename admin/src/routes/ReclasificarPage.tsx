@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Loader2, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Loader2, Search } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { InventarioItem } from "@/lib/inventario";
 import { aplanarArbol, type NodoCategoria } from "@/lib/categorias";
@@ -18,6 +18,21 @@ function buscarNodo(arbol: NodoCategoria[], id: string): NodoCategoria | undefin
     if (h) return h;
   }
   return undefined;
+}
+
+// Desplegable con el mismo alto y bordes que los demás campos (el nativo se ve más bajo y plano).
+function Selector({ className = "", children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className={`relative ${className}`}>
+      <select
+        {...props}
+        className="h-11 w-full appearance-none truncate rounded-xl border border-abyss-900/10 bg-mist-50 pl-3.5 pr-10 text-sm text-abyss-900 outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/40" />
+    </div>
+  );
 }
 
 // Reclasificar el catálogo en bloque: se buscan y marcan productos y, a todos a la vez, se cambia su sección
@@ -166,10 +181,10 @@ export default function ReclasificarPage() {
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar producto…"
             aria-label="Buscar producto"
-            className={`${inputClase} !pl-10`}
+            className={`${inputClase} !h-11 !pl-10`}
           />
         </div>
-        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Ver" className={`${inputClase} !w-auto`}>
+        <Selector value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Ver" className="w-full sm:w-72">
           <option value="">Ver todo el catálogo</option>
           <option value="sin">Solo sin clasificar</option>
           {opciones.map((o) => (
@@ -177,7 +192,7 @@ export default function ReclasificarPage() {
               En: {o.etiqueta}
             </option>
           ))}
-        </select>
+        </Selector>
         {items && (
           <span className="text-sm text-abyss-900/50">
             {visibles.length} de {items.length} · {n} marcado{n === 1 ? "" : "s"}
@@ -201,7 +216,7 @@ export default function ReclasificarPage() {
           </p>
         )}
         <div className="grid gap-3 lg:grid-cols-3">
-          <select value={principal} onChange={(e) => setPrincipal(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Sección principal">
+          <Selector value={principal} onChange={(e) => setPrincipal(e.target.value)} disabled={n === 0} aria-label="Sección principal">
             <option value="">Cambiar sección principal a…</option>
             <option value="__ninguna">(Sin clasificar)</option>
             {opciones.map((o) => (
@@ -209,23 +224,23 @@ export default function ReclasificarPage() {
                 {o.etiqueta}
               </option>
             ))}
-          </select>
-          <select value={agregar} onChange={(e) => setAgregar(e.target.value)} disabled={n === 0} className={inputClase} aria-label="Agregar a otra sección">
+          </Selector>
+          <Selector value={agregar} onChange={(e) => setAgregar(e.target.value)} disabled={n === 0} aria-label="Agregar a otra sección">
             <option value="">También agregar a…</option>
             {opciones.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.etiqueta}
               </option>
             ))}
-          </select>
-          <select value={quitar} onChange={(e) => setQuitar(e.target.value)} disabled={n === 0 || extrasDeSeleccion.length === 0} className={inputClase} aria-label="Quitar de una sección">
+          </Selector>
+          <Selector value={quitar} onChange={(e) => setQuitar(e.target.value)} disabled={n === 0 || extrasDeSeleccion.length === 0} aria-label="Quitar de una sección">
             <option value="">{extrasDeSeleccion.length === 0 ? "Sin secciones extra que quitar" : "Quitar de la sección…"}</option>
             {extrasDeSeleccion.map(([id, nombre]) => (
               <option key={id} value={id}>
                 {nombre}
               </option>
             ))}
-          </select>
+          </Selector>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button disabled={n === 0 || !hayCambios || aplicando} onClick={guardar} className={boton}>
