@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, ChevronDown, Loader2, Search } from "lucide-react";
-import { api, ApiError } from "@/lib/api";
+import { ArrowLeft, Check, ChevronDown, ImageOff, Loader2, Search } from "lucide-react";
+import { api, ApiError, API_URL } from "@/lib/api";
 import type { InventarioItem } from "@/lib/inventario";
 import { aplanarArbol, type NodoCategoria } from "@/lib/categorias";
 import { inputClase } from "@/lib/estilos";
@@ -31,6 +31,20 @@ function Selector({ className = "", children, ...props }: React.SelectHTMLAttrib
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/40" />
+    </div>
+  );
+}
+
+// Miniatura del producto para reconocerlo de un vistazo (si no tiene foto o no carga, un icono).
+function Miniatura({ item }: { item: InventarioItem }) {
+  const [rota, setRota] = useState(false);
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-mist-50 ring-1 ring-abyss-900/5">
+      {item.imagenUrl && !rota ? (
+        <img src={`${API_URL}${item.imagenUrl}`} alt="" loading="lazy" onError={() => setRota(true)} className="h-full w-full object-cover" />
+      ) : (
+        <ImageOff className="h-5 w-5 text-abyss-900/25" />
+      )}
     </div>
   );
 }
@@ -275,9 +289,14 @@ export default function ReclasificarPage() {
                   <td className="px-5 py-3">
                     <input type="checkbox" checked={seleccion.has(i.id)} onChange={() => alternar(i.id)} onClick={(e) => e.stopPropagation()} aria-label={`Marcar ${i.nombre}`} className="h-4 w-4 accent-ocean-700" />
                   </td>
-                  <td className="px-3 py-3 font-medium text-abyss-900">
-                    {i.nombre}
-                    {i.codigo && <span className="block text-xs font-normal text-abyss-900/40">{i.codigo}</span>}
+                  <td className="px-3 py-2.5 font-medium text-abyss-900">
+                    <div className="flex items-center gap-3">
+                      <Miniatura item={i} />
+                      <div className="min-w-0">
+                        {i.nombre}
+                        {i.codigo && <span className="block text-xs font-normal text-abyss-900/40">{i.codigo}</span>}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3 text-abyss-900/65">{i.categoria?.nombre ?? <span className="text-abyss-900/30">Sin clasificar</span>}</td>
                   <td className="px-3 py-3">

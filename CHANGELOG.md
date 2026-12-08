@@ -7,6 +7,9 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.20.3 — 8 dic 2026 — Reclasificar con miniaturas
+- En Catálogo → Reclasificar cada producto muestra su foto en miniatura junto al nombre (icono si no tiene foto), para reconocerlo sin depender del código. Solo cambia el admin.
+
 ## 1.20.2 — 8 dic 2026 / sitio público 1.21.2 — Nombre comercial, código interno y descripción en la tienda
 - **Detalle del producto:** el lápiz abre dos campos, «Nombre comercial» (se muestra en la página) y «Código» (interno y facturación, no se publica). Si el producto no tiene código, se rellena con el nombre actual para no perderlo al renombrar; los productos sin código muestran un aviso.
 - **Tienda (`/comprar`):** la descripción del producto se muestra bajo el nombre (2 líneas). El código sigue sin publicarse. Backend: `descripcion` entra en los campos públicos.
