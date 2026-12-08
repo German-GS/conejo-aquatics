@@ -7,6 +7,7 @@ import {
   ImageOff,
   ClipboardList,
   Loader2,
+  Pencil,
   PackagePlus,
   Skull,
   X,
@@ -76,6 +77,29 @@ export function DetalleItemDrawer({
   const [opcionesSecc, setOpcionesSecc] = useState<ReturnType<typeof aplanarArbol>>([]);
   const [guardandoSecc, setGuardandoSecc] = useState(false);
   const [seccGuardada, setSeccGuardada] = useState(false);
+  // Nombre y descripción editables aquí mismo (el nombre a veces viene del Excel como un código).
+  const [editandoNombre, setEditandoNombre] = useState(false);
+  const [nombreTemp, setNombreTemp] = useState("");
+  const [descTemp, setDescTemp] = useState<string | null>(null); // null = sin cambios
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
+  const [datosGuardados, setDatosGuardados] = useState<string | null>(null);
+
+  async function guardarDatos(cuerpo: { nombre?: string; descripcion?: string | null }, que: string) {
+    setGuardandoDatos(true);
+    setError(null);
+    try {
+      await api.patch(`/inventario/${item.id}`, cuerpo);
+      setEditandoNombre(false);
+      setDescTemp(null);
+      setDatosGuardados(que);
+      setTimeout(() => setDatosGuardados(null), 2500);
+      refrescar();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo guardar.");
+    } finally {
+      setGuardandoDatos(false);
+    }
+  }
 
   useEffect(() => {
     api.get<NodoCategoria[]>("/categorias").then((a) => setOpcionesSecc(aplanarArbol(a))).catch(() => undefined);
@@ -191,14 +215,56 @@ export function DetalleItemDrawer({
             <p className="text-xs font-semibold uppercase tracking-wide text-abyss-900/40">
               {TIPO_ITEM_LABELS[itemActual.tipo]}
             </p>
-            <h2 className="font-display text-lg font-bold text-abyss-900">
-              {itemActual.nombre}
-              {itemActual.codigo && (
-                <span className="ml-1.5 text-sm font-normal text-abyss-900/40">
-                  · {itemActual.codigo}
-                </span>
-              )}
-            </h2>
+            {editandoNombre ? (
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = nombreTemp.trim();
+                  if (n && n !== itemActual.nombre) void guardarDatos({ nombre: n }, "Nombre guardado");
+                  else setEditandoNombre(false);
+                }}
+              >
+                <input
+                  autoFocus
+                  value={nombreTemp}
+                  onChange={(e) => setNombreTemp(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setEditandoNombre(false)}
+                  aria-label="Nombre del producto"
+                  className="w-full min-w-0 rounded-lg border border-turquoise-500 px-2.5 py-1.5 text-base font-bold text-abyss-900 outline-none"
+                />
+                <button disabled={guardandoDatos || !nombreTemp.trim()} className="rounded-lg bg-ocean-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                  {guardandoDatos ? "…" : "Guardar"}
+                </button>
+              </form>
+            ) : (
+              <h2 className="font-display text-lg font-bold text-abyss-900">
+                {itemActual.nombre}
+                {puedeEditar && (
+                  <button
+                    aria-label="Cambiar nombre"
+                    title="Cambiar nombre"
+                    onClick={() => {
+                      setNombreTemp(itemActual.nombre);
+                      setEditandoNombre(true);
+                    }}
+                    className="ml-1.5 inline-flex rounded-full p-1 align-middle text-abyss-900/35 hover:bg-mist-100 hover:text-ocean-700"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {itemActual.codigo && (
+                  <span className="ml-1.5 text-sm font-normal text-abyss-900/40">
+                    · {itemActual.codigo}
+                  </span>
+                )}
+              </h2>
+            )}
+            {datosGuardados && (
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-seafoam-600">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {datosGuardados}
+              </p>
+            )}
             <div className="mt-1.5 flex items-center gap-3 text-sm text-abyss-900/60">
               <span>{formatColones(Number(itemActual.precioDetalle))} detalle</span>
               <span>·</span>
@@ -330,10 +396,33 @@ export function DetalleItemDrawer({
             />
           </div>
 
-          {itemActual.descripcion && (
-            <p className="mb-6 text-sm text-abyss-900/60">
-              {itemActual.descripcion}
-            </p>
+          {puedeEditar ? (
+            <div className="mb-6">
+              <h3 className="mb-1.5 font-display text-sm font-bold text-abyss-900">Descripción</h3>
+              <textarea
+                value={descTemp ?? itemActual.descripcion ?? ""}
+                onChange={(e) => setDescTemp(e.target.value)}
+                rows={3}
+                placeholder="Detalles del producto: color, tamaño, cuidados, para qué sirve…"
+                className="w-full resize-y rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20"
+              />
+              {descTemp !== null && descTemp !== (itemActual.descripcion ?? "") && (
+                <div className="mt-2 flex gap-2">
+                  <button
+                    disabled={guardandoDatos}
+                    onClick={() => guardarDatos({ descripcion: descTemp.trim() === "" ? null : descTemp.trim() }, "Descripción guardada")}
+                    className="rounded-lg bg-ocean-700 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ocean-800 disabled:opacity-50"
+                  >
+                    {guardandoDatos ? "Guardando…" : "Guardar descripción"}
+                  </button>
+                  <button onClick={() => setDescTemp(null)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-abyss-900/55 hover:bg-mist-100">
+                    Descartar
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            itemActual.descripcion && <p className="mb-6 text-sm text-abyss-900/60">{itemActual.descripcion}</p>
           )}
 
           {error && (

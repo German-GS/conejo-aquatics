@@ -7,6 +7,11 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.20.1 — 8 dic 2026 — Cambiar nombre y descripción desde el detalle del producto; lista de secciones completa
+- **Detalle del producto:** lápiz junto al nombre para corregirlo (útil cuando el Excel trajo el código en vez del nombre) y cuadro de descripción editable con «Guardar descripción». La descripción por ahora se usa en el catálogo de WhatsApp.
+- **Secciones con tarjetas:** la lista de sugerencias ya no se corta en 8 secciones; muestra todas con scroll.
+- Orden al publicar: primero el paquete del Panel, después el admin. Solo cambia el admin.
+
 ## 1.20.0 — 7 dic 2026 / sitio público 1.21.0 — Ocultar productos agotados y «Fuera de stock» en rojo
 - **Configuración → Página:** casilla «Ocultar los productos agotados de la tienda». Encendida, los productos sin existencias no aparecen en la portada ni en `/comprar` (y vuelven solos al reponerlos); apagada (por defecto), aparecen con la etiqueta roja «Fuera de stock» y sin botón de compra. Los animales vivos no se ocultan en `/comprar`. Backend: columna `ocultar_agotados` en `sitio_config` (se crea sola).
 - Orden al publicar: primero el paquete del Panel, después el admin y el sitio público.

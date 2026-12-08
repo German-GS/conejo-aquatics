@@ -27,7 +27,7 @@ export function SeccionesInput({
 
   const sugerencias = useMemo(() => {
     const q = normalizar(texto);
-    return opciones.filter((o) => !ids.includes(o.id) && (!q || normalizar(limpiar(o.etiqueta)).includes(q))).slice(0, 8);
+    return opciones.filter((o) => !ids.includes(o.id) && (!q || normalizar(limpiar(o.etiqueta)).includes(q)));
   }, [opciones, ids, texto]);
 
   function agregar(id: string) {
@@ -101,7 +101,7 @@ export function SeccionesInput({
         />
       </div>
       {abierto && !disabled && sugerencias.length > 0 && (
-        <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-abyss-900/10 bg-white py-1 shadow-lg">
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-abyss-900/10 bg-white py-1 shadow-lg">
           {sugerencias.map((o) => (
             <li key={o.id}>
               <button
