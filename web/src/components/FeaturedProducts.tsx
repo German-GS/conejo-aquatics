@@ -43,7 +43,7 @@ export function FeaturedProducts({ titulo }: { titulo: string }) {
             (producto, i) => (
               <div
                 key={producto?.id ?? i}
-                className="w-[calc((100%-1.25rem)/2)] sm:w-[calc((100%-2.5rem)/3)] lg:w-[calc((100%-6.25rem)/6)]"
+                className="flex w-[calc((100%-1.25rem)/2)] sm:w-[calc((100%-2.5rem)/3)] lg:w-[calc((100%-6.25rem)/6)]"
               >
                 <TarjetaProducto producto={producto} indice={i} />
               </div>

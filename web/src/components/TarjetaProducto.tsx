@@ -17,7 +17,7 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.5, delay: indice * 0.05 }}
-      className="group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-abyss-900/5 transition-shadow hover:shadow-xl hover:shadow-ocean-800/15"
+      className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-abyss-900/5 transition-shadow hover:shadow-xl hover:shadow-ocean-800/15"
     >
       <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-mist-100 to-mist-50 text-5xl">
         {!producto ? (
@@ -51,9 +51,9 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
       <div className="flex flex-1 flex-col p-4">
         {producto ? (
           <>
-            <p className="text-[11px] font-medium uppercase tracking-wide text-abyss-900/45">{producto.categoria?.nombre ?? ""}</p>
-            <h3 className="mt-1 text-sm font-semibold leading-snug text-abyss-900">{producto.nombre}</h3>
-            <div className="mt-3 flex items-center justify-between">
+            <p className="h-4 truncate text-[11px] font-medium uppercase leading-4 tracking-wide text-abyss-900/45">{producto.categoria?.nombre ?? ""}</p>
+            <h3 className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-abyss-900">{producto.nombre}</h3>
+            <div className="mt-auto flex pt-3 items-center justify-between">
               <span className="text-sm font-bold text-ocean-700">{formatColones(Number(producto.precioDetalle))}</span>
               <Link
                 href={`/comprar?q=${encodeURIComponent(producto.nombre)}`}

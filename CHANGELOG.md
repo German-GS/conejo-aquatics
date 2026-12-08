@@ -7,6 +7,9 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## Sitio público 1.21.1 — 8 dic 2026 — Tarjetas de destacados del mismo tamaño
+- En «Destacados de esta semana» todas las tarjetas de una fila miden lo mismo: la línea de categoría siempre reserva su espacio, el nombre ocupa dos líneas y el precio con el «+» queda siempre abajo. Solo cambia el sitio público.
+
 ## 1.20.1 — 8 dic 2026 — Cambiar nombre y descripción desde el detalle del producto; lista de secciones completa
 - **Detalle del producto:** lápiz junto al nombre para corregirlo (útil cuando el Excel trajo el código en vez del nombre) y cuadro de descripción editable con «Guardar descripción». La descripción por ahora se usa en el catálogo de WhatsApp.
 - **Secciones con tarjetas:** la lista de sugerencias ya no se corta en 8 secciones; muestra todas con scroll.
