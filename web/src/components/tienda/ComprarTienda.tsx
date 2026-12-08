@@ -158,6 +158,7 @@ export function ComprarTienda({
               </div>
               <div className="flex flex-1 flex-col p-4">
                 <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-abyss-900">{p.nombre}</p>
+                {p.descripcion && <p className="mt-1 line-clamp-2 text-xs leading-snug text-abyss-900/55">{p.descripcion}</p>}
                 <p className="mt-1 text-base font-bold text-ocean-700">{formatColones(Number(p.precioDetalle))}</p>
                 <div className="mt-auto pt-3">
                   {esVivo ? (

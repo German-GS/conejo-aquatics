@@ -11,6 +11,8 @@ export type NodoCategoria = {
 export type ProductoPublico = {
   id: string;
   nombre: string;
+  // Texto comercial del producto (opcional). El código interno NO se publica.
+  descripcion?: string | null;
   tipo: "animal_vivo" | "producto_general";
   precioDetalle: string;
   precioMayoreo: string;

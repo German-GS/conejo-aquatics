@@ -80,11 +80,12 @@ export function DetalleItemDrawer({
   // Nombre y descripción editables aquí mismo (el nombre a veces viene del Excel como un código).
   const [editandoNombre, setEditandoNombre] = useState(false);
   const [nombreTemp, setNombreTemp] = useState("");
+  const [codigoTemp, setCodigoTemp] = useState("");
   const [descTemp, setDescTemp] = useState<string | null>(null); // null = sin cambios
   const [guardandoDatos, setGuardandoDatos] = useState(false);
   const [datosGuardados, setDatosGuardados] = useState<string | null>(null);
 
-  async function guardarDatos(cuerpo: { nombre?: string; descripcion?: string | null }, que: string) {
+  async function guardarDatos(cuerpo: { nombre?: string; codigo?: string | null; descripcion?: string | null }, que: string) {
     setGuardandoDatos(true);
     setError(null);
     try {
@@ -217,25 +218,46 @@ export function DetalleItemDrawer({
             </p>
             {editandoNombre ? (
               <form
-                className="flex items-center gap-2"
+                className="space-y-2.5 pr-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const n = nombreTemp.trim();
-                  if (n && n !== itemActual.nombre) void guardarDatos({ nombre: n }, "Nombre guardado");
+                  const c = codigoTemp.trim();
+                  if (!n) return;
+                  const cuerpo: { nombre?: string; codigo?: string | null } = {};
+                  if (n !== itemActual.nombre) cuerpo.nombre = n;
+                  if (c !== (itemActual.codigo ?? "")) cuerpo.codigo = c === "" ? null : c;
+                  if (Object.keys(cuerpo).length > 0) void guardarDatos(cuerpo, "Nombre y código guardados");
                   else setEditandoNombre(false);
                 }}
               >
-                <input
-                  autoFocus
-                  value={nombreTemp}
-                  onChange={(e) => setNombreTemp(e.target.value)}
-                  onKeyDown={(e) => e.key === "Escape" && setEditandoNombre(false)}
-                  aria-label="Nombre del producto"
-                  className="w-full min-w-0 rounded-lg border border-turquoise-500 px-2.5 py-1.5 text-base font-bold text-abyss-900 outline-none"
-                />
-                <button disabled={guardandoDatos || !nombreTemp.trim()} className="rounded-lg bg-ocean-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
-                  {guardandoDatos ? "…" : "Guardar"}
-                </button>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-abyss-900/55">Nombre comercial (se muestra en la página)</span>
+                  <input
+                    autoFocus
+                    value={nombreTemp}
+                    onChange={(e) => setNombreTemp(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setEditandoNombre(false)}
+                    className="w-full min-w-0 rounded-lg border border-turquoise-500 px-2.5 py-1.5 text-base font-bold text-abyss-900 outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-abyss-900/55">Código (interno y facturación, no se publica)</span>
+                  <input
+                    value={codigoTemp}
+                    onChange={(e) => setCodigoTemp(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setEditandoNombre(false)}
+                    className="w-full min-w-0 rounded-lg border border-abyss-900/15 px-2.5 py-1.5 text-sm text-abyss-900 outline-none focus:border-turquoise-500"
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button disabled={guardandoDatos || !nombreTemp.trim()} className="rounded-lg bg-ocean-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                    {guardandoDatos ? "Guardando…" : "Guardar"}
+                  </button>
+                  <button type="button" onClick={() => setEditandoNombre(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-abyss-900/55 hover:bg-mist-100">
+                    Cancelar
+                  </button>
+                </div>
               </form>
             ) : (
               <h2 className="font-display text-lg font-bold text-abyss-900">
@@ -246,6 +268,8 @@ export function DetalleItemDrawer({
                     title="Cambiar nombre"
                     onClick={() => {
                       setNombreTemp(itemActual.nombre);
+                      // Si no tiene código, el nombre actual (que suele ser el código del Excel) se conserva como código.
+                      setCodigoTemp(itemActual.codigo ?? itemActual.nombre);
                       setEditandoNombre(true);
                     }}
                     className="ml-1.5 inline-flex rounded-full p-1 align-middle text-abyss-900/35 hover:bg-mist-100 hover:text-ocean-700"
@@ -259,6 +283,9 @@ export function DetalleItemDrawer({
                   </span>
                 )}
               </h2>
+            )}
+            {!editandoNombre && !itemActual.codigo && puedeEditar && (
+              <p className="mt-0.5 text-xs text-amber-600">Sin código interno: usá el lápiz para registrarlo.</p>
             )}
             {datosGuardados && (
               <p className="mt-1 flex items-center gap-1 text-xs font-medium text-seafoam-600">

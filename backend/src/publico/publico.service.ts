@@ -12,6 +12,7 @@ import { DISPONIBLE_SQL } from '../inventario/disponibilidad.sql.js';
 const CAMPOS_PUBLICOS = {
   id: true,
   nombre: true,
+  descripcion: true,
   tipo: true,
   precioDetalle: true,
   precioMayoreo: true,
