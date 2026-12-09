@@ -21,6 +21,8 @@ export type ProductoPublico = {
   destacado: boolean;
   // Además del local, se puede retirar en los acuarios de consignación que lo tengan.
   retiroConsignacion?: boolean;
+  // false = no se vende al por mayor.
+  ventaMayoreo?: boolean;
   categoria: { id: string; nombre: string; slug: string } | null;
   // Otras secciones donde también aparece (además de la principal).
   categoriasExtra?: { id: string }[];
@@ -199,6 +201,7 @@ export const publico = {
     obtener<ProductoPublico[]>(
       `/publico/productos${categoriaId ? `?categoriaId=${categoriaId}` : ""}`,
     ),
+  producto: (id: string) => obtener<ProductoPublico>(`/publico/productos/${id}`),
   marcas: () => obtener<{ id: string; nombre: string; slug: string }[]>("/publico/marcas"),
   destacados: () => obtener<ProductoPublico[]>("/publico/destacados"),
   sitioConfig: () => obtener<SitioConfig>("/publico/sitio-config"),
@@ -210,6 +213,14 @@ export const publico = {
     enviar<PedidoCreado>("POST", "/publico/pedidos", datos),
   pedido: (id: string) => obtener<PedidoPublico>(`/publico/pedidos/${id}`, 0),
 };
+
+// Dirección propia de cada producto: /producto/nombre-del-producto-<id>. El id va al final; el nombre es solo para Google y las personas.
+export function slugProducto(nombre: string): string {
+  return nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 80);
+}
+export function rutaProducto(p: { id: string; nombre: string }): string {
+  return `/producto/${slugProducto(p.nombre)}-${p.id}`;
+}
 
 export function urlImagen(ruta: string | null): string | null {
   return ruta ? `${API_URL}${ruta}` : null;

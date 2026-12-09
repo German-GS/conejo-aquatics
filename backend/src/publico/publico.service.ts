@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, FindOperator, MoreThan, Repository } from 'typeorm';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -16,6 +16,7 @@ const CAMPOS_PUBLICOS = {
   tipo: true,
   precioDetalle: true,
   precioMayoreo: true,
+  ventaMayoreo: true,
   stock: true,
   imagenUrl: true,
   destacado: true,
@@ -56,6 +57,18 @@ export class PublicoService {
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });
+  }
+
+  // Un producto para su página propia. Si «ocultar agotados» está encendido y no hay existencias, no existe para el público.
+  async producto(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundException('Producto no encontrado.');
+    const item = await this.itemRepo.findOne({
+      where: { id, ...(await this.soloConStock()) },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
+      select: CAMPOS_PUBLICOS,
+    });
+    if (!item) throw new NotFoundException('Producto no encontrado.');
+    return item;
   }
 
   // Marcas que tienen al menos un producto publicado (con stock si «ocultar agotados» está encendido).

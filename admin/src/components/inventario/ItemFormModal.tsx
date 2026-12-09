@@ -38,6 +38,7 @@ export function ItemFormModal({
   const [tipo, setTipo] = useState<TipoItem>(item?.tipo ?? "animal_vivo");
   const [precioDetalle, setPrecioDetalle] = useState(item?.precioDetalle ?? "");
   const [precioMayoreo, setPrecioMayoreo] = useState(item?.precioMayoreo ?? "");
+  const [ventaMayoreo, setVentaMayoreo] = useState(item?.ventaMayoreo ?? true);
   const [costoUnitario, setCostoUnitario] = useState(item?.costoUnitario ?? "");
   const [precioAcuario, setPrecioAcuario] = useState(item?.precioAcuario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
@@ -110,9 +111,11 @@ export function ItemFormModal({
   const preciosCambiaron =
     !editando ||
     Number(precioDetalle) !== Number(item?.precioDetalle) ||
-    Number(precioMayoreo) !== Number(item?.precioMayoreo);
+    Number(precioMayoreo) !== Number(item?.precioMayoreo) ||
+    ventaMayoreo !== (item?.ventaMayoreo ?? true);
+  // Sin venta al por mayor no hay precio de mayoreo que validar: se usa el de detalle.
   const mayoreoNoMenor =
-    precioDetalle !== "" && precioMayoreo !== "" && Number(precioMayoreo) >= Number(precioDetalle);
+    ventaMayoreo && precioDetalle !== "" && precioMayoreo !== "" && Number(precioMayoreo) >= Number(precioDetalle);
   const mayoreoExcede = mayoreoNoMenor && preciosCambiaron;
 
   async function handleSubmit(e: FormEvent) {
@@ -134,7 +137,8 @@ export function ItemFormModal({
           unidadMedida,
           tipo,
           precioDetalle: Number(precioDetalle),
-          precioMayoreo: Number(precioMayoreo),
+          precioMayoreo: ventaMayoreo ? Number(precioMayoreo) : Number(precioDetalle),
+          ventaMayoreo,
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           precioAcuario: precioAcuario === "" ? undefined : Number(precioAcuario),
           categoriaId: categoriaId === "" ? undefined : categoriaId,
@@ -154,7 +158,8 @@ export function ItemFormModal({
           unidadMedida,
           tipo,
           precioDetalle: Number(precioDetalle),
-          precioMayoreo: Number(precioMayoreo),
+          precioMayoreo: ventaMayoreo ? Number(precioMayoreo) : Number(precioDetalle),
+          ventaMayoreo,
           costoUnitario: costoUnitario === "" ? undefined : Number(costoUnitario),
           precioAcuario: precioAcuario === "" ? null : Number(precioAcuario),
           categoriaId: categoriaId === "" ? null : categoriaId,
@@ -272,6 +277,22 @@ export function ItemFormModal({
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-mist-50 p-3.5 text-sm text-abyss-900/80">
+          <input
+            type="checkbox"
+            disabled={!!creado}
+            checked={ventaMayoreo}
+            onChange={(e) => setVentaMayoreo(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-ocean-700"
+          />
+          <span>
+            <span className="font-semibold text-abyss-900">Se vende al por mayor</span>
+            <span className="mt-0.5 block text-xs text-abyss-900/55">
+              Apagado: el producto no tiene precio de mayoreo y los clientes mayoristas pagan el precio de detalle.
+            </span>
+          </span>
+        </label>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
@@ -293,12 +314,12 @@ export function ItemFormModal({
               Precio mayoreo (₡)
             </label>
             <input
-              required
-              disabled={!!creado}
+              required={ventaMayoreo}
+              disabled={!!creado || !ventaMayoreo}
               type="number"
               min={1}
               step="1"
-              value={precioMayoreo}
+              value={ventaMayoreo ? precioMayoreo : precioDetalle}
               onChange={(e) => setPrecioMayoreo(e.target.value)}
               aria-invalid={mayoreoExcede}
               className={`w-full rounded-xl border bg-mist-50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:ring-2 disabled:opacity-60 ${
@@ -318,10 +339,12 @@ export function ItemFormModal({
             Este producto tiene el mayoreo igual al detalle. Corregilo cuando puedas: el mayoreo
             debe ser menor.
           </p>
-        ) : (
+        ) : ventaMayoreo ? (
           <p className="-mt-2 text-xs text-abyss-900/40">
             El precio al mayoreo (distribuidores) debe ser menor que el del detalle.
           </p>
+        ) : (
+          <p className="-mt-2 text-xs text-abyss-900/40">Este producto no se vende al por mayor: el precio de mayoreo queda igual al de detalle.</p>
         )}
 
         <div>

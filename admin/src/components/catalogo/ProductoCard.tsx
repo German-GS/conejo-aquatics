@@ -79,7 +79,7 @@ export function ProductoCard({
               {formatColones(Number(item.precioDetalle))}
             </p>
             <p className="text-xs text-abyss-900/45">
-              {formatColones(Number(item.precioMayoreo))} mayoreo
+              {item.ventaMayoreo === false ? "Sin venta al por mayor" : `${formatColones(Number(item.precioMayoreo))} mayoreo`}
             </p>
           </div>
           <p

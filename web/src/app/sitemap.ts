@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { publico, type NodoCategoria } from "@/lib/api";
+import { publico, rutaProducto, type NodoCategoria } from "@/lib/api";
 
 const SITIO = process.env.NEXT_PUBLIC_SITE_URL ?? "https://conejoaquatics.com";
 export const revalidate = 3600;
@@ -10,7 +10,11 @@ function aplanar(nodos: NodoCategoria[]): NodoCategoria[] {
 
 // Portada, tienda, ayuda y una entrada por cada categoría del menú.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categorias, marcas] = await Promise.all([publico.categorias().catch(() => []), publico.marcas().catch(() => [])]);
+  const [categorias, marcas, productos] = await Promise.all([
+    publico.categorias().catch(() => []),
+    publico.marcas().catch(() => []),
+    publico.productos().catch(() => []),
+  ]);
   return [
     { url: `${SITIO}/`, changeFrequency: "daily", priority: 1 },
     { url: `${SITIO}/comprar`, changeFrequency: "daily", priority: 0.9 },
@@ -24,6 +28,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITIO}/comprar?marca=${m.slug}`,
       changeFrequency: "daily" as const,
       priority: 0.6,
+    })),
+    ...productos.map((p) => ({
+      url: `${SITIO}${rutaProducto(p)}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
   ];
 }

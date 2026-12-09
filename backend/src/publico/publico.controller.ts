@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
@@ -25,6 +25,11 @@ export class PublicoController {
   @Get('productos')
   productos(@Query('categoriaId') categoriaId?: string) {
     return this.publicoService.productos(categoriaId);
+  }
+
+  @Get('productos/:id')
+  producto(@Param('id') id: string) {
+    return this.publicoService.producto(id);
   }
 
   @Get('destacados')

@@ -412,7 +412,7 @@ export default function InventarioPage() {
                   {formatColones(Number(item.precioDetalle))}
                 </td>
                 <td className="px-5 py-3.5 text-abyss-900/70">
-                  {formatColones(Number(item.precioMayoreo))}
+                  {item.ventaMayoreo === false ? <span className="text-abyss-900/30">No aplica</span> : formatColones(Number(item.precioMayoreo))}
                 </td>
                 <td className="px-5 py-3.5">
                   <span

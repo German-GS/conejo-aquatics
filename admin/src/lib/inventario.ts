@@ -26,6 +26,8 @@ export type InventarioItem = {
   unidadMedida: UnidadMedida;
   precioDetalle: string;
   precioMayoreo: string;
+  // false = no se vende al por mayor (sin precio de mayoreo propio).
+  ventaMayoreo?: boolean;
   costoUnitario: string | null;
   // Lo que nos paga un acuario en consignación por unidad (null = no se consigna).
   precioAcuario: string | null;

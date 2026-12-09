@@ -79,6 +79,7 @@ export class InventarioService {
       unidadMedida: item.unidadMedida,
       precioDetalle: colones(item.precioDetalle),
       precioMayoreo: colones(item.precioMayoreo),
+      ventaMayoreo: item.ventaMayoreo ? 'Sí' : 'No',
       costoUnitario: item.costoUnitario != null ? colones(item.costoUnitario) : null,
       destacado: item.destacado ? 'Sí' : 'No',
       promocion: item.promoLleve && item.promoRegalo ? `Lleve ${item.promoLleve}, ${item.promoRegalo} gratis` : null,
@@ -108,6 +109,7 @@ export class InventarioService {
         unidadMedida: true,
         precioDetalle: true,
         precioMayoreo: true,
+        ventaMayoreo: true,
         stock: true,
         imagenUrl: true,
         destacado: true,
@@ -155,7 +157,9 @@ export class InventarioService {
   async crear(dto: CrearItemDto, creadoPorId: string): Promise<InventarioItem> {
     if (dto.codigo) await this.verificarCodigoDisponible(dto.codigo);
 
-    verificarPrecios(dto.precioDetalle, dto.precioMayoreo);
+    // Sin venta al por mayor, el precio de mayoreo es el de detalle (no hay descuento que validar).
+    const ventaMayoreo = dto.ventaMayoreo ?? true;
+    if (ventaMayoreo) verificarPrecios(dto.precioDetalle, dto.precioMayoreo);
 
     const categoria = dto.categoriaId
       ? await this.buscarCategoria(dto.categoriaId)
@@ -171,7 +175,8 @@ export class InventarioService {
       descripcion: dto.descripcion ?? null,
       unidadMedida: dto.unidadMedida ?? UnidadMedida.UNIDAD,
       precioDetalle: dto.precioDetalle.toString(),
-      precioMayoreo: dto.precioMayoreo.toString(),
+      precioMayoreo: (ventaMayoreo ? dto.precioMayoreo : dto.precioDetalle).toString(),
+      ventaMayoreo,
       costoUnitario: dto.costoUnitario?.toString() ?? null,
       precioAcuario: dto.precioAcuario != null ? dto.precioAcuario.toString() : null,
       stock: 0,
@@ -214,7 +219,9 @@ export class InventarioService {
       dto.precioDetalle !== undefined && dto.precioDetalle !== Number(item.precioDetalle);
     const cambiaMayoreo =
       dto.precioMayoreo !== undefined && dto.precioMayoreo !== Number(item.precioMayoreo);
-    if (cambiaDetalle || cambiaMayoreo) {
+    const ventaMayoreo = dto.ventaMayoreo ?? item.ventaMayoreo;
+    const activaMayoreo = dto.ventaMayoreo === true && !item.ventaMayoreo;
+    if (ventaMayoreo && (cambiaDetalle || cambiaMayoreo) && !(activaMayoreo && dto.precioMayoreo === undefined)) {
       verificarPrecios(
         dto.precioDetalle ?? Number(item.precioDetalle),
         dto.precioMayoreo ?? Number(item.precioMayoreo),
@@ -236,6 +243,9 @@ export class InventarioService {
     if (dto.precioMayoreo !== undefined) {
       item.precioMayoreo = dto.precioMayoreo.toString();
     }
+    item.ventaMayoreo = ventaMayoreo;
+    // Sin venta al por mayor el mayoreo sigue siempre al detalle (también si el detalle cambia).
+    if (!ventaMayoreo) item.precioMayoreo = item.precioDetalle;
     if (dto.costoUnitario !== undefined) {
       item.costoUnitario = dto.costoUnitario.toString();
     }
@@ -276,6 +286,7 @@ export class InventarioService {
       unidadMedida: 'Unidad de medida',
       precioDetalle: 'Precio al detalle',
       precioMayoreo: 'Precio mayoreo',
+      ventaMayoreo: 'Se vende al por mayor',
       costoUnitario: 'Costo',
       destacado: 'Destacado',
       promocion: 'Promoción al por mayor',

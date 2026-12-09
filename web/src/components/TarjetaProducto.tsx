@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Leaf, Plus } from "lucide-react";
 import { formatColones } from "@/lib/format";
-import { urlImagen, type ProductoPublico } from "@/lib/api";
+import { rutaProducto, urlImagen, type ProductoPublico } from "@/lib/api";
 
 // Tarjeta de producto de la portada. Sin producto muestra el esqueleto de carga.
 export function TarjetaProducto({ producto, indice }: { producto?: ProductoPublico; indice: number }) {
@@ -56,8 +56,8 @@ export function TarjetaProducto({ producto, indice }: { producto?: ProductoPubli
             <div className="mt-auto flex pt-3 items-center justify-between">
               <span className="text-sm font-bold text-ocean-700">{formatColones(Number(producto.precioDetalle))}</span>
               <Link
-                href={`/comprar?q=${encodeURIComponent(producto.nombre)}`}
-                aria-label={`Ver ${producto.nombre} en la tienda`}
+                href={rutaProducto(producto)}
+                aria-label={`Ver ${producto.nombre}`}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-abyss-900 text-white transition-colors hover:bg-turquoise-500 hover:text-abyss-900"
               >
                 <Plus className="h-4 w-4" />

@@ -7,6 +7,12 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.22.0 — 10 dic 2026 / sitio público 1.24.0 — Venta al por mayor por producto y SEO: páginas de producto
+- **Se vende al por mayor:** interruptor por producto (formulario de crear/editar y detalle). Apagado, el campo de precio de mayoreo se deshabilita y el mayoreo queda igual al detalle, así un mayorista paga el precio de detalle; el catálogo e inventario muestran «No aplica». Los productos existentes siguen vendiéndose al por mayor. Backend: columna `venta_mayoreo` (se crea sola).
+- **Página propia por producto** (`/producto/nombre-<id>`) con foto, marca, precio, descripción y disponibilidad («Fuera de stock» en rojo), datos estructurados de producto y ruta de navegación para Google; todas entran al sitemap y las tarjetas de la portada y la tienda enlazan a ellas. Backend: `GET /publico/productos/:id`.
+- **Ficha del negocio** (tienda de mascotas) en la portada para búsquedas locales; no se envían a Google los datos de contacto de fábrica.
+- Orden al publicar: primero el paquete del Panel, después el admin y la web.
+
 ## 1.21.0 — 10 dic 2026 / sitio público 1.23.0 — Catálogo de marcas y filtro por marca en la tienda
 - **Marcas:** nuevo catálogo (Configuración → Página → Marcas) para crear, renombrar y eliminar marcas, con «Sugerir desde los nombres» que propone marcas a partir de la primera palabra del nombre de los productos y las asigna de una vez. Cada producto tiene su marca (detalle, formulario y, en bloque, Catálogo → Reclasificar). Backend: tabla `marcas`, columna `marca_id` en el inventario y `GET /publico/marcas` (se crean solas).
 - **Tienda:** desplegable «Marca» en `/comprar` (combinable con la categoría), marca visible en cada tarjeta, título y descripción propios por marca y entrada en el sitemap.

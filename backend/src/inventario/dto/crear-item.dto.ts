@@ -33,6 +33,11 @@ export class CrearItemDto {
   @IsPositive({ message: 'El precio de mayoreo debe ser mayor a 0.' })
   precioMayoreo: number;
 
+  // false = producto que no se vende al por mayor (no tiene precio de mayoreo propio). Por defecto sí se vende.
+  @IsOptional()
+  @IsBoolean()
+  ventaMayoreo?: boolean;
+
   @IsOptional()
   @Min(0)
   costoUnitario?: number;

@@ -86,7 +86,7 @@ export function DetalleItemDrawer({
   const [guardandoDatos, setGuardandoDatos] = useState(false);
   const [datosGuardados, setDatosGuardados] = useState<string | null>(null);
 
-  async function guardarDatos(cuerpo: { nombre?: string; codigo?: string | null; descripcion?: string | null; marcaId?: string | null }, que: string) {
+  async function guardarDatos(cuerpo: { nombre?: string; codigo?: string | null; descripcion?: string | null; marcaId?: string | null; ventaMayoreo?: boolean }, que: string) {
     setGuardandoDatos(true);
     setError(null);
     try {
@@ -297,7 +297,11 @@ export function DetalleItemDrawer({
             <div className="mt-1.5 flex items-center gap-3 text-sm text-abyss-900/60">
               <span>{formatColones(Number(itemActual.precioDetalle))} detalle</span>
               <span>·</span>
-              <span>{formatColones(Number(itemActual.precioMayoreo))} mayoreo</span>
+              {itemActual.ventaMayoreo === false ? (
+                <span className="text-abyss-900/40">No se vende al por mayor</span>
+              ) : (
+                <span>{formatColones(Number(itemActual.precioMayoreo))} mayoreo</span>
+              )}
             </div>
           </div>
           <button
@@ -441,6 +445,24 @@ export function DetalleItemDrawer({
                 </option>
               ))}
             </select>
+            <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm text-abyss-900/80">
+              <input
+                type="checkbox"
+                checked={itemActual.ventaMayoreo !== false}
+                disabled={!puedeEditar || guardandoDatos}
+                onChange={(e) => void guardarDatos({ ventaMayoreo: e.target.checked }, e.target.checked ? "Se vende al por mayor" : "Ya no se vende al por mayor")}
+                className="mt-0.5 h-4 w-4 accent-ocean-700"
+              />
+              <span>
+                Se vende al por mayor
+                {itemActual.ventaMayoreo === false && (
+                  <span className="block text-xs text-abyss-900/45">Los mayoristas pagan el precio de detalle.</span>
+                )}
+                {itemActual.ventaMayoreo !== false && Number(itemActual.precioMayoreo) >= Number(itemActual.precioDetalle) && (
+                  <span className="block text-xs text-amber-600">Falta fijar su precio de mayoreo: editalo con el lápiz de la lista de Inventario.</span>
+                )}
+              </span>
+            </label>
           </div>
 
           {puedeEditar ? (

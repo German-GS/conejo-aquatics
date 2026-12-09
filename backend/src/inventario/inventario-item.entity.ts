@@ -55,6 +55,11 @@ export class InventarioItem {
   @Column('numeric', { precision: 12, scale: 2, name: 'precio_mayoreo' })
   precioMayoreo: string;
 
+  // Si el producto se vende al por mayor. Apagado: no tiene precio de mayoreo propio (se guarda igual al detalle,
+  // así que un cliente mayorista paga el precio de detalle).
+  @Column({ type: 'boolean', default: true, name: 'venta_mayoreo' })
+  ventaMayoreo: boolean;
+
   @Column('numeric', {
     precision: 12,
     scale: 2,

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Leaf, MapPin, Search, ShoppingCart } from "lucide-react";
 import { formatColones } from "@/lib/format";
 import { useCarrito } from "@/lib/carrito";
-import { publico, urlImagen, type ProductoTienda, type PuntoRetiro } from "@/lib/api";
+import { publico, rutaProducto, urlImagen, type ProductoTienda, type PuntoRetiro } from "@/lib/api";
 import { armarMapa, puntoPrincipal, puntosConStock, type MapaExistencias } from "@/lib/existencias";
 
 function FotoProducto({ src, alt, vivo }: { src: string | null; alt: string; vivo: boolean }) {
@@ -185,11 +185,13 @@ export function ComprarTienda({
           return (
             <div key={p.id} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-abyss-900/5">
               <div className="flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-mist-100 to-turquoise-100/40 text-5xl">
-                <FotoProducto src={urlImagen(p.imagenUrl)} alt={p.nombre} vivo={esVivo} />
+                <Link href={rutaProducto(p)} className="flex h-full w-full items-center justify-center" aria-label={`Ver ${p.nombre}`}>
+                  <FotoProducto src={urlImagen(p.imagenUrl)} alt={p.nombre} vivo={esVivo} />
+                </Link>
               </div>
               <div className="flex flex-1 flex-col p-4">
                 {p.marca && <p className="mb-0.5 truncate text-[11px] font-semibold uppercase tracking-wide text-ocean-700/80">{p.marca.nombre}</p>}
-                <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-abyss-900">{p.nombre}</p>
+                <Link href={rutaProducto(p)} className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-abyss-900 hover:text-ocean-700">{p.nombre}</Link>
                 {p.descripcion && <p className="mt-1 line-clamp-2 text-xs leading-snug text-abyss-900/55">{p.descripcion}</p>}
                 <p className="mt-1 text-base font-bold text-ocean-700">{formatColones(Number(p.precioDetalle))}</p>
                 <div className="mt-auto pt-3">
