@@ -89,37 +89,46 @@ export function Navbar({ sobreHero = false }: { sobreHero?: boolean }) {
                 // Panel a todo el ancho del encabezado: con muchas subcategorías se reparten en columnas
                 // en vez de salirse de la pantalla.
                 <div className="absolute inset-x-0 top-full border-t border-abyss-900/5 bg-white shadow-xl shadow-abyss-950/10">
-                  <div className="mx-auto grid max-h-[70vh] max-w-7xl grid-cols-2 gap-x-8 gap-y-5 overflow-y-auto px-8 py-6 lg:grid-cols-4 xl:grid-cols-5">
-                    {seccion.hijos.map((sub) => (
-                      <div key={sub.id}>
-                        <Link
-                          href={`/comprar?categoria=${sub.id}`}
-                          onClick={() => setDropdownAbierto(null)}
-                          className={`block text-sm hover:text-ocean-700 ${
-                            sub.hijos.length > 0
-                              ? "text-xs font-bold uppercase tracking-wide text-ocean-700"
-                              : "font-medium text-abyss-900/75"
-                          }`}
-                        >
-                          {sub.nombre}
-                        </Link>
-                        {sub.hijos.length > 0 && (
-                          <ul className="mt-2 space-y-1.5">
-                            {sub.hijos.map((nieto) => (
-                              <li key={nieto.id}>
-                                <Link
-                                  href={`/comprar?categoria=${nieto.id}`}
-                                  onClick={() => setDropdownAbierto(null)}
-                                  className="text-sm text-abyss-900/65 hover:text-ocean-700"
-                                >
-                                  {nieto.nombre}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    ))}
+                  <div className="mx-auto max-h-[70vh] max-w-7xl overflow-y-auto px-8 py-6">
+                    <div className="mb-4 flex items-center justify-between border-b border-abyss-900/5 pb-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-abyss-900/40">{seccion.nombre}</span>
+                      <Link
+                        href={`/comprar?categoria=${seccion.id}`}
+                        onClick={() => setDropdownAbierto(null)}
+                        className="text-sm font-semibold text-ocean-700 hover:underline"
+                      >
+                        Ver todo
+                      </Link>
+                    </div>
+                    {/* Columnas que se llenan solas: cada grupo va completo y no quedan huecos entre filas. */}
+                    <div className="columns-2 gap-x-8 lg:columns-4 xl:columns-5">
+                      {seccion.hijos.map((sub) => (
+                        <div key={sub.id} className="mb-5 break-inside-avoid">
+                          <Link
+                            href={`/comprar?categoria=${sub.id}`}
+                            onClick={() => setDropdownAbierto(null)}
+                            className="block text-sm font-semibold text-abyss-900 hover:text-ocean-700"
+                          >
+                            {sub.nombre}
+                          </Link>
+                          {sub.hijos.length > 0 && (
+                            <ul className="mt-1.5 space-y-1 border-l-2 border-turquoise-500/30 pl-3">
+                              {sub.hijos.map((nieto) => (
+                                <li key={nieto.id}>
+                                  <Link
+                                    href={`/comprar?categoria=${nieto.id}`}
+                                    onClick={() => setDropdownAbierto(null)}
+                                    className="block text-sm text-abyss-900/60 hover:text-ocean-700"
+                                  >
+                                    {nieto.nombre}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

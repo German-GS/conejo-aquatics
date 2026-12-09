@@ -7,6 +7,9 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## Sitio público 1.21.3 — 9 dic 2026 — Menú de categorías ordenado
+- El menú desplegable del encabezado reparte las categorías en columnas que se llenan solas (sin huecos entre filas), con el mismo estilo para todos los títulos, sus subcategorías debajo con una línea turquesa y un enlace «Ver todo» arriba. Solo cambia el sitio público.
+
 ## 1.20.3 — 8 dic 2026 — Reclasificar con miniaturas
 - En Catálogo → Reclasificar cada producto muestra su foto en miniatura junto al nombre (icono si no tiene foto), para reconocerlo sin depender del código. Solo cambia el admin.
 
