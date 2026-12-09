@@ -48,6 +48,11 @@ export class CrearItemDto {
   @IsUUID()
   categoriaId?: string;
 
+  // Marca del producto (del catálogo de marcas). null/ausente = sin marca.
+  @IsOptional()
+  @IsUUID()
+  marcaId?: string | null;
+
   // Otras secciones donde también aparece (además de la principal).
   @IsOptional()
   @IsArray()

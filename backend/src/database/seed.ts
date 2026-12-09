@@ -10,6 +10,7 @@ import { MovimientoInventario } from '../inventario/movimiento-inventario.entity
 import { Ubicacion } from '../inventario/ubicacion.entity.js';
 import { StockUbicacion } from '../inventario/stock-ubicacion.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
+import { Marca } from '../catalogo/marca.entity.js';
 import { Cliente } from '../clientes/cliente.entity.js';
 import { CuentaContable } from '../contabilidad/cuenta-contable.entity.js';
 import { AsientoContable } from '../contabilidad/asiento-contable.entity.js';
@@ -35,6 +36,7 @@ async function seed() {
       Ubicacion,
       StockUbicacion,
       Categoria,
+      Marca,
       Cliente,
       CuentaContable,
       AsientoContable,

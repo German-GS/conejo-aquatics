@@ -7,6 +7,12 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## 1.21.0 — 10 dic 2026 / sitio público 1.23.0 — Catálogo de marcas y filtro por marca en la tienda
+- **Marcas:** nuevo catálogo (Configuración → Página → Marcas) para crear, renombrar y eliminar marcas, con «Sugerir desde los nombres» que propone marcas a partir de la primera palabra del nombre de los productos y las asigna de una vez. Cada producto tiene su marca (detalle, formulario y, en bloque, Catálogo → Reclasificar). Backend: tabla `marcas`, columna `marca_id` en el inventario y `GET /publico/marcas` (se crean solas).
+- **Tienda:** desplegable «Marca» en `/comprar` (combinable con la categoría), marca visible en cada tarjeta, título y descripción propios por marca y entrada en el sitemap.
+- **Sitio público:** Next.js 16.5.1 (corrige una vulnerabilidad conocida de la 16.4.4).
+- Orden al publicar: primero el paquete del Panel, después el admin y la web.
+
 ## Sitio público 1.22.0 — 9 dic 2026 — Más rápido y SEO técnico
 - **Velocidad:** los datos públicos (catálogo, categorías, configuración) se guardan 60 s en el servidor del sitio en vez de pedirse al backend en cada visita; la portada, `/ayuda` y `/carrito` se sirven ya armadas y se renuevan solas cada minuto (un cambio del admin tarda hasta 1 min en verse). Existencias, disponibilidad y pedidos siguen en vivo. `/comprar` envía menos datos por producto y muestra de 48 en 48 con «Ver más productos».
 - **SEO:** `robots.txt` y `sitemap.xml` nuevos (portada, tienda, ayuda y categorías), título y descripción propios por categoría, búsquedas libres sin indexar, enlace canónico, Open Graph y plantilla de título.

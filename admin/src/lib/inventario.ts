@@ -33,6 +33,7 @@ export type InventarioItem = {
   categoria: { id: string; nombre: string; slug: string } | null;
   // Otras secciones donde también aparece (además de la principal).
   categoriasExtra?: { id: string; nombre: string; slug: string }[];
+  marca?: { id: string; nombre: string; slug: string } | null;
   destacado: boolean;
   // Se puede retirar también en los acuarios de consignación (tienda en línea).
   retiroConsignacion: boolean;

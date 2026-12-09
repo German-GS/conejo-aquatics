@@ -8,6 +8,7 @@ import { Ubicacion } from './ubicacion.entity.js';
 import { StockUbicacion } from './stock-ubicacion.entity.js';
 import { UbicacionesService } from './ubicaciones.service.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
+import { Marca } from '../catalogo/marca.entity.js';
 import { ContabilidadModule } from '../contabilidad/contabilidad.module.js';
 import { InventarioService } from './inventario.service.js';
 import { ImportacionInventarioService } from './importacion-inventario.service.js';
@@ -17,7 +18,7 @@ import { InventarioController } from './inventario.controller.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([InventarioItem, Lote, MovimientoInventario, Categoria, Ubicacion, StockUbicacion]),
+    TypeOrmModule.forFeature([InventarioItem, Lote, MovimientoInventario, Categoria, Marca, Ubicacion, StockUbicacion]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     ContabilidadModule,
   ],

@@ -76,6 +76,7 @@ export function DetalleItemDrawer({
   const [fotoRota, setFotoRota] = useState(false);
   const [opcionesSecc, setOpcionesSecc] = useState<ReturnType<typeof aplanarArbol>>([]);
   const [guardandoSecc, setGuardandoSecc] = useState(false);
+  const [marcas, setMarcas] = useState<{ id: string; nombre: string }[]>([]);
   const [seccGuardada, setSeccGuardada] = useState(false);
   // Nombre y descripción editables aquí mismo (el nombre a veces viene del Excel como un código).
   const [editandoNombre, setEditandoNombre] = useState(false);
@@ -85,7 +86,7 @@ export function DetalleItemDrawer({
   const [guardandoDatos, setGuardandoDatos] = useState(false);
   const [datosGuardados, setDatosGuardados] = useState<string | null>(null);
 
-  async function guardarDatos(cuerpo: { nombre?: string; codigo?: string | null; descripcion?: string | null }, que: string) {
+  async function guardarDatos(cuerpo: { nombre?: string; codigo?: string | null; descripcion?: string | null; marcaId?: string | null }, que: string) {
     setGuardandoDatos(true);
     setError(null);
     try {
@@ -104,6 +105,7 @@ export function DetalleItemDrawer({
 
   useEffect(() => {
     api.get<NodoCategoria[]>("/categorias").then((a) => setOpcionesSecc(aplanarArbol(a))).catch(() => undefined);
+    api.get<{ id: string; nombre: string }[]>("/marcas").then(setMarcas).catch(() => undefined);
   }, []);
 
   // Se guarda solo al cambiar las tarjetas; si falla, se vuelve a cargar lo que hay guardado.
@@ -421,6 +423,24 @@ export function DetalleItemDrawer({
               ocupado={guardandoSecc}
               onChange={guardarSecciones}
             />
+          </div>
+
+          <div className="mb-6">
+            <h3 className="mb-1.5 font-display text-sm font-bold text-abyss-900">Marca</h3>
+            <select
+              value={itemActual.marca?.id ?? ""}
+              disabled={!puedeEditar || guardandoDatos}
+              onChange={(e) => void guardarDatos({ marcaId: e.target.value || null }, "Marca guardada")}
+              aria-label="Marca"
+              className="h-11 w-full rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 text-sm text-abyss-900 outline-none focus:border-turquoise-500 focus:bg-white disabled:opacity-60"
+            >
+              <option value="">Sin marca</option>
+              {marcas.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre}
+                </option>
+              ))}
+            </select>
           </div>
 
           {puedeEditar ? (

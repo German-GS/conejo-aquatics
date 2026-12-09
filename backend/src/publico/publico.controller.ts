@@ -17,6 +17,11 @@ export class PublicoController {
     return this.publicoService.categorias();
   }
 
+  @Get('marcas')
+  marcas() {
+    return this.publicoService.marcas();
+  }
+
   @Get('productos')
   productos(@Query('categoriaId') categoriaId?: string) {
     return this.publicoService.productos(categoriaId);

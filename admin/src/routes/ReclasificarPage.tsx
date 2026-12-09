@@ -63,6 +63,8 @@ export default function ReclasificarPage() {
   const [principal, setPrincipal] = useState("");
   const [agregar, setAgregar] = useState("");
   const [quitar, setQuitar] = useState("");
+  const [marca, setMarca] = useState(""); // "" sin cambio · "__ninguna" quitar marca · id
+  const [marcas, setMarcas] = useState<{ id: string; nombre: string }[]>([]);
 
   async function cargar() {
     try {
@@ -78,6 +80,7 @@ export default function ReclasificarPage() {
   }
   useEffect(() => {
     void cargar();
+    api.get<{ id: string; nombre: string }[]>("/marcas").then(setMarcas).catch(() => setMarcas([]));
   }, []);
 
   const opciones = useMemo(() => (arbol ? aplanarArbol(arbol) : []), [arbol]);
@@ -122,7 +125,7 @@ export default function ReclasificarPage() {
   }, [items, seleccion]);
 
   const nombreSeccion = (id: string) => opciones.find((o) => o.id === id)?.etiqueta.replace(/^[— ]+/, "") ?? "";
-  const hayCambios = !!principal || !!agregar || !!quitar;
+  const hayCambios = !!principal || !!agregar || !!quitar || !!marca;
   const ocultos = useMemo(() => {
     const v = new Set(visibles.map((i) => i.id));
     return [...seleccion].filter((id) => !v.has(id)).length;
@@ -135,12 +138,14 @@ export default function ReclasificarPage() {
 
   // Un solo botón: aplica a la vez todo lo que se eligió en los tres campos.
   async function guardar() {
-    const cuerpo: { categoriaId?: string | null; agregar?: string[]; quitar?: string[] } = {};
+    const cuerpo: { categoriaId?: string | null; marcaId?: string | null; agregar?: string[]; quitar?: string[] } = {};
     if (principal) cuerpo.categoriaId = principal === "__ninguna" ? null : principal;
+    if (marca) cuerpo.marcaId = marca === "__ninguna" ? null : marca;
     if (agregar) cuerpo.agregar = [agregar];
     if (quitar) cuerpo.quitar = [quitar];
     const cambios = [
       principal && `sección principal → ${principal === "__ninguna" ? "Sin clasificar" : nombreSeccion(principal)}`,
+      marca && `marca → ${marca === "__ninguna" ? "Sin marca" : (marcas.find((m) => m.id === marca)?.nombre ?? "")}`,
       agregar && `agregada «${nombreSeccion(agregar)}»`,
       quitar && `quitada «${extrasDeSeleccion.find(([id]) => id === quitar)?.[1] ?? ""}»`,
     ].filter(Boolean);
@@ -154,6 +159,7 @@ export default function ReclasificarPage() {
       setPrincipal("");
       setAgregar("");
       setQuitar("");
+      setMarca("");
       setSeleccion(new Set());
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -229,7 +235,7 @@ export default function ReclasificarPage() {
             <button onClick={soltarOcultos} className="font-semibold underline">Desmarcar los que no se ven</button>
           </p>
         )}
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
           <Selector value={principal} onChange={(e) => setPrincipal(e.target.value)} disabled={n === 0} aria-label="Sección principal">
             <option value="">Cambiar sección principal a…</option>
             <option value="__ninguna">(Sin clasificar)</option>
@@ -244,6 +250,15 @@ export default function ReclasificarPage() {
             {opciones.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.etiqueta}
+              </option>
+            ))}
+          </Selector>
+          <Selector value={marca} onChange={(e) => setMarca(e.target.value)} disabled={n === 0} aria-label="Marca">
+            <option value="">Asignar marca…</option>
+            <option value="__ninguna">(Sin marca)</option>
+            {marcas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
               </option>
             ))}
           </Selector>
@@ -279,6 +294,7 @@ export default function ReclasificarPage() {
                   <input type="checkbox" checked={todosMarcados} onChange={alternarTodos} aria-label="Marcar todos los visibles" className="h-4 w-4 accent-ocean-700" />
                 </th>
                 <th className="px-3 py-3">Producto</th>
+                <th className="px-3 py-3">Marca</th>
                 <th className="px-3 py-3">Sección principal</th>
                 <th className="px-3 py-3">También aparece en</th>
               </tr>
@@ -298,6 +314,7 @@ export default function ReclasificarPage() {
                       </div>
                     </div>
                   </td>
+                  <td className="px-3 py-3 text-abyss-900/65">{i.marca?.nombre ?? <span className="text-abyss-900/30">—</span>}</td>
                   <td className="px-3 py-3 text-abyss-900/65">{i.categoria?.nombre ?? <span className="text-abyss-900/30">Sin clasificar</span>}</td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-1">

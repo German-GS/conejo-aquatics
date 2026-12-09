@@ -14,6 +14,11 @@ export class ClasificarItemsDto {
   @IsUUID()
   categoriaId?: string | null;
 
+  // Marca nueva para todos los productos elegidos; null los deja sin marca.
+  @IsOptional()
+  @IsUUID()
+  marcaId?: string | null;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(12)

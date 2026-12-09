@@ -42,6 +42,7 @@ import { SeguimientoEvento } from './seguimiento/seguimiento-evento.entity.js';
 import { EnlaceAcuario } from './acuario-portal/enlace-acuario.entity.js';
 import { SolicitudAcuario, SolicitudAcuarioLinea } from './acuario-portal/solicitud-acuario.entity.js';
 import { Categoria } from './catalogo/categoria.entity.js';
+import { Marca } from './catalogo/marca.entity.js';
 import { Cliente } from './clientes/cliente.entity.js';
 import { CuentaContable } from './contabilidad/cuenta-contable.entity.js';
 import { AsientoContable } from './contabilidad/asiento-contable.entity.js';
@@ -88,6 +89,7 @@ import { NotaCreditoLinea } from './facturacion/nota-credito-linea.entity.js';
           SolicitudAcuarioLinea,
           SeguimientoEvento,
           Categoria,
+          Marca,
           Cliente,
           CuentaContable,
           AsientoContable,

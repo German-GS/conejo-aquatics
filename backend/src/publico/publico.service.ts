@@ -22,6 +22,7 @@ const CAMPOS_PUBLICOS = {
   retiroConsignacion: true,
   categoria: { id: true, nombre: true, slug: true },
   categoriasExtra: { id: true },
+  marca: { id: true, nombre: true, slug: true },
 } as const;
 
 @Injectable()
@@ -51,16 +52,29 @@ export class PublicoService {
   async productos(categoriaId?: string) {
     return this.itemRepo.find({
       where: { ...(categoriaId ? { categoria: { id: categoriaId } } : {}), ...(await this.soloConStock()) },
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });
   }
 
+  // Marcas que tienen al menos un producto publicado (con stock si «ocultar agotados» está encendido).
+  async marcas(): Promise<{ id: string; nombre: string; slug: string }[]> {
+    const sitio = await this.sitioService.obtener();
+    const consulta = this.itemRepo
+      .createQueryBuilder('i')
+      .innerJoin('i.marca', 'm')
+      .select(['m.id AS id', 'm.nombre AS nombre', 'm.slug AS slug'])
+      .distinct(true)
+      .orderBy('m.nombre', 'ASC');
+    if (sitio.ocultarAgotados) consulta.where('i.stock > 0');
+    return consulta.getRawMany();
+  }
+
   async destacados() {
     return this.itemRepo.find({
       where: { destacado: true, ...(await this.soloConStock()) },
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
       select: CAMPOS_PUBLICOS,
       order: { nombre: 'ASC' },
     });

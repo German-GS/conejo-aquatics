@@ -24,12 +24,13 @@ export type ProductoPublico = {
   categoria: { id: string; nombre: string; slug: string } | null;
   // Otras secciones donde también aparece (además de la principal).
   categoriasExtra?: { id: string }[];
+  marca?: { id: string; nombre: string; slug: string } | null;
 };
 
 // Lo mínimo que necesita la tienda por producto: enviar menos datos al navegador hace la página más liviana.
 export type ProductoTienda = Pick<
   ProductoPublico,
-  "id" | "nombre" | "descripcion" | "tipo" | "precioDetalle" | "imagenUrl" | "retiroConsignacion"
+  "id" | "nombre" | "descripcion" | "tipo" | "precioDetalle" | "imagenUrl" | "retiroConsignacion" | "marca"
 >;
 
 export type SitioConfig = {
@@ -198,6 +199,7 @@ export const publico = {
     obtener<ProductoPublico[]>(
       `/publico/productos${categoriaId ? `?categoriaId=${categoriaId}` : ""}`,
     ),
+  marcas: () => obtener<{ id: string; nombre: string; slug: string }[]>("/publico/marcas"),
   destacados: () => obtener<ProductoPublico[]>("/publico/destacados"),
   sitioConfig: () => obtener<SitioConfig>("/publico/sitio-config"),
   puntosRetiro: () => obtener<PuntoRetiro[]>("/publico/puntos-retiro"),

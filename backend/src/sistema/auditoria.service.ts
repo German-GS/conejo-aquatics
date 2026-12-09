@@ -7,6 +7,7 @@ import { filtroValido, paraLike, type FilaAuditoria, type FiltroAuditoria, type 
 export const ETIQUETAS: Record<string, string> = {
   item_crear: 'Creó un producto', item_editar: 'Modificó un producto', item_eliminar: 'Eliminó un producto', item_imagen: 'Cambió la imagen de un producto',
   categoria_crear: 'Creó una categoría', categoria_editar: 'Modificó una categoría', categoria_eliminar: 'Eliminó una categoría',
+  marca_crear: 'Creó una marca', marca_editar: 'Modificó una marca', marca_eliminar: 'Eliminó una marca',
   stock_ingreso: 'Ingresó stock', stock_ajuste: 'Ajustó el stock', stock_traslado: 'Trasladó stock entre ubicaciones', lote_ingreso: 'Ingresó un lote', lote_disponible: 'Dejó un lote disponible',
   ubicacion_crear: 'Creó una ubicación', ubicacion_editar: 'Modificó una ubicación',
   consignacion_venta: 'Venta en consignación', consignacion_cobro: 'Cobro a un acuario', consignacion_conteo: 'Conteo de un acuario', consignacion_compensar: 'Compensación con un acuario', consignacion_pago: 'Pago a un acuario', consignacion_anular: 'Anuló una venta en consignación',

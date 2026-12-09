@@ -41,6 +41,8 @@ export function ItemFormModal({
   const [costoUnitario, setCostoUnitario] = useState(item?.costoUnitario ?? "");
   const [precioAcuario, setPrecioAcuario] = useState(item?.precioAcuario ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoria?.id ?? "");
+  const [marcaId, setMarcaId] = useState(item?.marca?.id ?? "");
+  const [marcas, setMarcas] = useState<{ id: string; nombre: string }[]>([]);
   const [retiroConsignacion, setRetiroConsignacion] = useState(item?.retiroConsignacion ?? false);
   const [extrasIds, setExtrasIds] = useState<string[]>(item?.categoriasExtra?.map((c) => c.id) ?? []);
   // Promoción al por mayor (opcional): «lleve N, regalan M».
@@ -66,6 +68,7 @@ export function ItemFormModal({
       .get<NodoCategoria[]>("/categorias")
       .then((arbol) => setOpcionesCategoria(aplanarArbol(arbol)))
       .catch(() => setOpcionesCategoria([]));
+    api.get<{ id: string; nombre: string }[]>("/marcas").then(setMarcas).catch(() => setMarcas([]));
   }, []);
 
   useEffect(() => {
@@ -137,6 +140,7 @@ export function ItemFormModal({
           categoriaId: categoriaId === "" ? undefined : categoriaId,
           retiroConsignacion,
           categoriasExtraIds: extrasIds.filter((id) => id !== categoriaId),
+          marcaId: marcaId === "" ? null : marcaId,
           ...(conPromo && { promoLleve: Number(promoLleve), promoRegalo: Number(promoRegalo) }),
         };
         const nuevo = await api.post<InventarioItem>("/inventario", body);
@@ -156,6 +160,7 @@ export function ItemFormModal({
           categoriaId: categoriaId === "" ? null : categoriaId,
           retiroConsignacion,
           categoriasExtraIds: extrasIds.filter((id) => id !== categoriaId),
+          marcaId: marcaId === "" ? null : marcaId,
           promoLleve: conPromo ? Number(promoLleve) : null,
           promoRegalo: conPromo ? Number(promoRegalo) : null,
         };
@@ -413,6 +418,28 @@ export function ItemFormModal({
               setExtrasIds(ids.slice(1));
             }}
           />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-abyss-900/80">
+            Marca <span className="font-normal text-abyss-900/45">(opcional; se administran en Configuración → Página)</span>
+          </label>
+          <div className="relative">
+            <select
+              disabled={!!creado}
+              value={marcaId}
+              onChange={(e) => setMarcaId(e.target.value)}
+              className="w-full appearance-none rounded-xl border border-abyss-900/10 bg-mist-50 px-3.5 py-2.5 pr-9 text-sm text-abyss-900 outline-none focus:border-turquoise-500 focus:bg-white focus:ring-2 focus:ring-turquoise-500/20 disabled:opacity-60"
+            >
+              <option value="">Sin marca</option>
+              {marcas.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-abyss-900/35" />
+          </div>
         </div>
 
         {!editando && (

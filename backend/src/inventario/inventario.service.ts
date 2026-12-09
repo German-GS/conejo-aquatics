@@ -10,6 +10,7 @@ import { InventarioItem } from './inventario-item.entity.js';
 import { Lote } from './lote.entity.js';
 import { MovimientoInventario } from './movimiento-inventario.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
+import { Marca } from '../catalogo/marca.entity.js';
 import { Ubicacion } from './ubicacion.entity.js';
 import { UbicacionesService } from './ubicaciones.service.js';
 import { TipoItem } from '../common/enums/tipo-item.enum.js';
@@ -60,6 +61,8 @@ export class InventarioService {
     private readonly movimientoRepo: Repository<MovimientoInventario>,
     @InjectRepository(Categoria)
     private readonly categoriaRepo: Repository<Categoria>,
+    @InjectRepository(Marca)
+    private readonly marcaRepo: Repository<Marca>,
     private readonly contabilidadService: ContabilidadService,
     private readonly actividad: ActividadService,
     private readonly storage: StorageService,
@@ -85,7 +88,7 @@ export class InventarioService {
 
   listar(): Promise<InventarioItem[]> {
     return this.itemRepo.find({
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
       order: { creadoEn: 'DESC' },
     });
   }
@@ -96,7 +99,7 @@ export class InventarioService {
   // requiere inventario.ver aparte.
   listarCatalogo(): Promise<InventarioItem[]> {
     return this.itemRepo.find({
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
       select: {
         id: true,
         nombre: true,
@@ -113,6 +116,7 @@ export class InventarioService {
         promoRegalo: true,
         categoria: { id: true, nombre: true, slug: true },
         categoriasExtra: { id: true, nombre: true, slug: true },
+        marca: { id: true, nombre: true, slug: true },
       },
       order: { nombre: 'ASC' },
     });
@@ -142,7 +146,7 @@ export class InventarioService {
     // trae la categoría.
     const item = await this.itemRepo.findOne({
       where: { id },
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
     });
     if (!item) throw new NotFoundException('Ítem de inventario no encontrado.');
     return item;
@@ -158,6 +162,7 @@ export class InventarioService {
       : null;
 
     const categoriasExtra = await this.buscarCategorias(dto.categoriasExtraIds, dto.categoriaId);
+    const marca = dto.marcaId ? await this.buscarMarca(dto.marcaId) : null;
 
     const item = this.itemRepo.create({
       nombre: dto.nombre,
@@ -172,6 +177,7 @@ export class InventarioService {
       stock: 0,
       categoria,
       categoriasExtra,
+      marca,
       destacado: dto.destacado ?? false,
       retiroConsignacion: dto.retiroConsignacion ?? false,
       ...promocionDe(dto.promoLleve, dto.promoRegalo),
@@ -251,6 +257,10 @@ export class InventarioService {
       item.categoria = dto.categoriaId
         ? await this.buscarCategoria(dto.categoriaId)
         : null;
+    }
+
+    if (dto.marcaId !== undefined) {
+      item.marca = dto.marcaId ? await this.buscarMarca(dto.marcaId) : null;
     }
 
     if (dto.categoriasExtraIds !== undefined) {
@@ -335,16 +345,19 @@ export class InventarioService {
   async clasificar(dto: ClasificarItemsDto): Promise<{ actualizados: number }> {
     const principal =
       dto.categoriaId === undefined ? undefined : dto.categoriaId === null ? null : await this.buscarCategoria(dto.categoriaId);
+    const marca =
+      dto.marcaId === undefined ? undefined : dto.marcaId === null ? null : await this.buscarMarca(dto.marcaId);
     const agregar = await this.buscarCategorias(dto.agregar);
     const quitar = new Set(dto.quitar ?? []);
     const items = await this.itemRepo.find({
       where: { id: In(dto.itemIds) },
-      relations: { categoria: true, categoriasExtra: true },
+      relations: { categoria: true, categoriasExtra: true, marca: true },
     });
     if (items.length === 0) throw new NotFoundException('No se encontró ninguno de los productos.');
 
     for (const item of items) {
       if (principal !== undefined) item.categoria = principal;
+      if (marca !== undefined) item.marca = marca;
       const extras = new Map((item.categoriasExtra ?? []).map((c) => [c.id, c]));
       for (const c of agregar) extras.set(c.id, c);
       for (const id of quitar) extras.delete(id);
@@ -354,6 +367,12 @@ export class InventarioService {
     }
     await this.itemRepo.save(items);
     return { actualizados: items.length };
+  }
+
+  private async buscarMarca(marcaId: string): Promise<Marca> {
+    const marca = await this.marcaRepo.findOneBy({ id: marcaId });
+    if (!marca) throw new NotFoundException('Marca no encontrada.');
+    return marca;
   }
 
   private async buscarCategoria(categoriaId: string): Promise<Categoria> {

@@ -20,7 +20,7 @@ export type DatosActividad = {
   usuarioId: string | null;
   area: AreaActividad;
   accion: string;
-  entidadTipo: 'item' | 'categoria' | 'lote' | 'importacion' | 'factura' | 'pago' | 'cliente' | 'usuario' | 'sesion' | 'asiento' | 'ubicacion';
+  entidadTipo: 'item' | 'categoria' | 'lote' | 'importacion' | 'factura' | 'pago' | 'cliente' | 'usuario' | 'sesion' | 'asiento' | 'ubicacion' | 'marca';
   // Quién figura como autor cuando no hay un usuario del personal (ej. un
   // cliente que se registra solo desde la tienda en línea).
   actorNombre?: string;

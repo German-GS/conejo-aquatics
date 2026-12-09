@@ -14,6 +14,7 @@ import { TipoItem } from '../common/enums/tipo-item.enum.js';
 import { UnidadMedida } from '../common/enums/unidad-medida.enum.js';
 import { Usuario } from '../usuarios/usuario.entity.js';
 import { Categoria } from '../catalogo/categoria.entity.js';
+import { Marca } from '../catalogo/marca.entity.js';
 
 @Entity({ name: 'inventario_items' })
 export class InventarioItem {
@@ -82,6 +83,11 @@ export class InventarioItem {
   @ManyToOne(() => Categoria, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'categoria_id' })
   categoria: Relation<Categoria> | null;
+
+  // Marca del producto (catálogo de marcas); sirve de filtro en la tienda. Opcional.
+  @ManyToOne(() => Marca, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'marca_id' })
+  marca: Relation<Marca> | null;
 
   // Otras secciones donde TAMBIÉN aparece el producto (además de su categoría principal): un mismo producto
   // puede estar, por ejemplo, en «Filtros» y en «Agua Salada». No se carga solo; hay que pedirlo con relations.

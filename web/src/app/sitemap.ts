@@ -10,7 +10,7 @@ function aplanar(nodos: NodoCategoria[]): NodoCategoria[] {
 
 // Portada, tienda, ayuda y una entrada por cada categoría del menú.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const categorias = await publico.categorias().catch(() => []);
+  const [categorias, marcas] = await Promise.all([publico.categorias().catch(() => []), publico.marcas().catch(() => [])]);
   return [
     { url: `${SITIO}/`, changeFrequency: "daily", priority: 1 },
     { url: `${SITIO}/comprar`, changeFrequency: "daily", priority: 0.9 },
@@ -19,6 +19,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITIO}/comprar?categoria=${c.id}`,
       changeFrequency: "daily" as const,
       priority: 0.7,
+    })),
+    ...marcas.map((m) => ({
+      url: `${SITIO}/comprar?marca=${m.slug}`,
+      changeFrequency: "daily" as const,
+      priority: 0.6,
     })),
   ];
 }

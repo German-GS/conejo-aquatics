@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Leaf, MapPin, Search, ShoppingCart } from "lucide-react";
 import { formatColones } from "@/lib/format";
 import { useCarrito } from "@/lib/carrito";
@@ -26,6 +27,8 @@ export function ComprarTienda({
   busquedaInicial = "",
   atajos = [],
   ocultarAgotados = false,
+  marcas = [],
+  marcaActiva,
 }: {
   productos: ProductoTienda[];
   puntos: PuntoRetiro[];
@@ -34,7 +37,10 @@ export function ComprarTienda({
   busquedaInicial?: string;
   atajos?: { id: string; nombre: string }[];
   ocultarAgotados?: boolean;
+  marcas?: { id: string; nombre: string; slug: string }[];
+  marcaActiva?: string;
 }) {
+  const router = useRouter();
   const { lineas, agregar, cantidadTotal } = useCarrito();
   const [existencias, setExistencias] = useState<MapaExistencias | null>(null);
   const [eleccion, setEleccion] = useState<Record<string, string>>({});
@@ -127,6 +133,29 @@ export function ComprarTienda({
             className="w-full rounded-xl border border-abyss-900/10 bg-white py-2.5 pl-10 pr-3.5 text-sm outline-none focus:border-turquoise-500"
           />
         </div>
+        {marcas.length > 0 && (
+          <label className="flex items-center gap-2 text-sm text-abyss-900/65">
+            Marca
+            <select
+              value={marcaActiva ?? ""}
+              onChange={(e) => {
+                const params = new URLSearchParams();
+                if (categoriaActiva) params.set("categoria", categoriaActiva);
+                if (e.target.value) params.set("marca", e.target.value);
+                const qs = params.toString();
+                router.push(qs ? `/comprar?${qs}` : "/comprar");
+              }}
+              className="rounded-xl border border-abyss-900/10 bg-white px-3 py-2.5 text-sm text-abyss-900 outline-none focus:border-turquoise-500"
+            >
+              <option value="">Todas</option>
+              {marcas.map((m) => (
+                <option key={m.id} value={m.slug}>
+                  {m.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Link
           href="/carrito"
           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-ocean-700 to-turquoise-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-turquoise-500/20"
@@ -159,6 +188,7 @@ export function ComprarTienda({
                 <FotoProducto src={urlImagen(p.imagenUrl)} alt={p.nombre} vivo={esVivo} />
               </div>
               <div className="flex flex-1 flex-col p-4">
+                {p.marca && <p className="mb-0.5 truncate text-[11px] font-semibold uppercase tracking-wide text-ocean-700/80">{p.marca.nombre}</p>}
                 <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-abyss-900">{p.nombre}</p>
                 {p.descripcion && <p className="mt-1 line-clamp-2 text-xs leading-snug text-abyss-900/55">{p.descripcion}</p>}
                 <p className="mt-1 text-base font-bold text-ocean-700">{formatColones(Number(p.precioDetalle))}</p>
