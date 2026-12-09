@@ -7,6 +7,11 @@ Versionado `MAYOR.MENOR.PARCHE`:
 
 Los tres paquetes (`admin/package.json`, `backend/package.json` y `web/package.json`) llevan el mismo número cuando se publican juntos con `publicar.sh`. El pie de página y el detalle de versión del menú la leen solos.
 
+## Sitio público 1.22.0 — 9 dic 2026 — Más rápido y SEO técnico
+- **Velocidad:** los datos públicos (catálogo, categorías, configuración) se guardan 60 s en el servidor del sitio en vez de pedirse al backend en cada visita; la portada, `/ayuda` y `/carrito` se sirven ya armadas y se renuevan solas cada minuto (un cambio del admin tarda hasta 1 min en verse). Existencias, disponibilidad y pedidos siguen en vivo. `/comprar` envía menos datos por producto y muestra de 48 en 48 con «Ver más productos».
+- **SEO:** `robots.txt` y `sitemap.xml` nuevos (portada, tienda, ayuda y categorías), título y descripción propios por categoría, búsquedas libres sin indexar, enlace canónico, Open Graph y plantilla de título.
+- Pendiente: datos estructurados del negocio y de producto, páginas propias por producto.
+
 ## Sitio público 1.21.3 — 9 dic 2026 — Menú de categorías ordenado
 - El menú desplegable del encabezado reparte las categorías en columnas que se llenan solas (sin huecos entre filas), con el mismo estilo para todos los títulos, sus subcategorías debajo con una línea turquesa y un enlace «Ver todo» arriba. Solo cambia el sitio público.
 

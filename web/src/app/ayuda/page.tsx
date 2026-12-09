@@ -3,7 +3,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
 
-export const metadata = { title: "Ayuda — Conejo Aquatics" };
+export const metadata = { title: "Ayuda", alternates: { canonical: "/ayuda" } };
 
 export default async function AyudaPage() {
   const config = await publico

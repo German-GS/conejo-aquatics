@@ -26,6 +26,12 @@ export type ProductoPublico = {
   categoriasExtra?: { id: string }[];
 };
 
+// Lo mínimo que necesita la tienda por producto: enviar menos datos al navegador hace la página más liviana.
+export type ProductoTienda = Pick<
+  ProductoPublico,
+  "id" | "nombre" | "descripcion" | "tipo" | "precioDetalle" | "imagenUrl" | "retiroConsignacion"
+>;
+
 export type SitioConfig = {
   heroInsignia: string;
   heroTitulo: string;
@@ -62,8 +68,12 @@ export type SitioConfig = {
   ocultarAgotados: boolean;
 };
 
-async function obtener<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+// Los datos públicos (catálogo, categorías, configuración) cambian poco: el servidor del sitio los guarda
+// `segundos` y los comparte entre visitantes en vez de pedirlos al backend en cada visita.
+// Lo que debe ser siempre fresco (existencias, pedidos) pasa 0 y no se guarda.
+const SEGUNDOS_CACHE = 60;
+async function obtener<T>(path: string, segundos = SEGUNDOS_CACHE): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, segundos > 0 ? { next: { revalidate: segundos } } : { cache: "no-store" });
   if (!res.ok) throw new Error(`Error ${res.status} pidiendo ${path}`);
   return res.json() as Promise<T>;
 }
@@ -191,12 +201,12 @@ export const publico = {
   destacados: () => obtener<ProductoPublico[]>("/publico/destacados"),
   sitioConfig: () => obtener<SitioConfig>("/publico/sitio-config"),
   puntosRetiro: () => obtener<PuntoRetiro[]>("/publico/puntos-retiro"),
-  existencias: () => obtener<Existencia[]>("/publico/existencias"),
+  existencias: () => obtener<Existencia[]>("/publico/existencias", 0),
   disponibilidad: (ubicacionId: string) =>
-    obtener<Disponibilidad[]>(`/publico/disponibilidad/${ubicacionId}`),
+    obtener<Disponibilidad[]>(`/publico/disponibilidad/${ubicacionId}`, 0),
   crearPedido: (datos: DatosPedido) =>
     enviar<PedidoCreado>("POST", "/publico/pedidos", datos),
-  pedido: (id: string) => obtener<PedidoPublico>(`/publico/pedidos/${id}`),
+  pedido: (id: string) => obtener<PedidoPublico>(`/publico/pedidos/${id}`, 0),
 };
 
 export function urlImagen(ruta: string | null): string | null {

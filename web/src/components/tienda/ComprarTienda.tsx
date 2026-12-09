@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Leaf, MapPin, Search, ShoppingCart } from "lucide-react";
 import { formatColones } from "@/lib/format";
 import { useCarrito } from "@/lib/carrito";
-import { publico, urlImagen, type ProductoPublico, type PuntoRetiro } from "@/lib/api";
+import { publico, urlImagen, type ProductoTienda, type PuntoRetiro } from "@/lib/api";
 import { armarMapa, puntoPrincipal, puntosConStock, type MapaExistencias } from "@/lib/existencias";
 
 function FotoProducto({ src, alt, vivo }: { src: string | null; alt: string; vivo: boolean }) {
@@ -27,7 +27,7 @@ export function ComprarTienda({
   atajos = [],
   ocultarAgotados = false,
 }: {
-  productos: ProductoPublico[];
+  productos: ProductoTienda[];
   puntos: PuntoRetiro[];
   filtroNombre?: string;
   categoriaActiva?: string;
@@ -41,6 +41,8 @@ export function ComprarTienda({
   const [busqueda, setBusqueda] = useState(busquedaInicial);
   // Si llega otra búsqueda desde el menú (misma página), se actualiza el cuadro.
   useEffect(() => setBusqueda(busquedaInicial), [busquedaInicial]);
+  const [limite, setLimite] = useState(48);
+  useEffect(() => setLimite(48), [busqueda, productos]);
   const principal = puntoPrincipal(puntos);
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function ComprarTienda({
       </div>
 
       <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-        {visibles.map((p) => {
+        {visibles.slice(0, limite).map((p) => {
           const esVivo = p.tipo === "animal_vivo";
           const enLinea = lineas.find((l) => l.itemId === p.id);
           const enCarrito = enLinea?.cantidad ?? 0;
@@ -235,6 +237,17 @@ export function ComprarTienda({
           </p>
         )}
       </div>
+
+      {visibles.length > limite && (
+        <div className="text-center">
+          <button
+            onClick={() => setLimite((l) => l + 48)}
+            className="rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-ocean-700 ring-1 ring-abyss-900/10 hover:bg-mist-100"
+          >
+            Ver más productos ({visibles.length - limite} restantes)
+          </button>
+        </div>
+      )}
     </div>
   );
 }

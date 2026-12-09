@@ -9,6 +9,8 @@ import { WholesaleBanner } from "@/components/WholesaleBanner";
 import { Footer } from "@/components/Footer";
 import { publico, SITIO_CONFIG_DEFECTO } from "@/lib/api";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 export default async function Home() {
   // Una sola llamada acá arriba — Hero, WholesaleBanner y Footer reciben
   // el resultado por props en vez de pedirlo cada uno por su cuenta.
